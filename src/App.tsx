@@ -5,6 +5,7 @@ import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
+import CallHistory from '@/components/CallHistory';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
@@ -17,7 +18,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users';
+type CallView = 'calls' | 'users' | 'history';
 
 interface CallDraft {
   phone: string;
@@ -26,6 +27,7 @@ interface CallDraft {
   details: typeof emptyCustomer;
   callType: string;
   callReason: string;
+  customerType: 'Old' | 'New';
   remark: string;
   view: CallView;
   scrollY: number;
@@ -43,6 +45,7 @@ function readCallDraft(userId: string): CallDraft {
     details: { ...emptyCustomer },
     callType: '',
     callReason: '',
+    customerType: 'New',
     remark: '',
     view: 'calls',
     scrollY: 0,
@@ -74,8 +77,9 @@ function readCallDraft(userId: string): CallDraft {
       },
       callType: asText(parsed.callType),
       callReason: asText(parsed.callReason),
+      customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' ? 'users' : 'calls',
+      view: parsed.view === 'users' || parsed.view === 'history' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -167,6 +171,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
   const [details, setDetails] = useState(initialDraft.details);
   const [callType, setCallType] = useState(initialDraft.callType);
   const [callReason, setCallReason] = useState(initialDraft.callReason);
+  const [customerType, setCustomerType] = useState<'Old' | 'New'>(initialDraft.customerType);
   const [remark, setRemark] = useState(initialDraft.remark);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -199,6 +204,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       details,
       callType,
       callReason,
+      customerType,
       remark,
       view,
       scrollY: window.scrollY,
@@ -208,13 +214,13 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
     const saveScrollPosition = () => persistCallDraft(userId, { ...draft, scrollY: window.scrollY });
     window.addEventListener('pagehide', saveScrollPosition);
     return () => window.removeEventListener('pagehide', saveScrollPosition);
-  }, [userId, phone, lookupState, customerId, details, callType, callReason, remark, view]);
+  }, [userId, phone, lookupState, customerId, details, callType, callReason, customerType, remark, view]);
 
   useEffect(() => {
     if (initialDraft.scrollY > 0) {
       window.requestAnimationFrame(() => window.scrollTo(0, initialDraft.scrollY));
     }
-  }, []);
+  }, [initialDraft.scrollY]);
 
   async function handleLookup() {
     const digits = normalizePhone(phone);
@@ -228,6 +234,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
     }
     if (data) {
       setCustomerId(data.id);
+      setCustomerType('Old');
       setDetails({
         customer_name: data.customer_name ?? '',
         client_id: data.client_id ?? '',
@@ -239,6 +246,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       setLookupState('found');
     } else {
       setCustomerId(null);
+      setCustomerType('New');
       setDetails(emptyCustomer);
       setLookupState('notfound');
     }
@@ -282,6 +290,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       customer_id: savedCustomerId,
       call_type: callType,
       call_reason: callReason,
+      customer_type: customerType,
       remark: remark || null,
       creator_name: userEmail || null,
     });
@@ -293,6 +302,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
 
     setCallType('');
     setCallReason('');
+    setCustomerType('New');
     setRemark('');
     setPhone('');
     setCustomerId(null);
@@ -307,7 +317,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
     setReportMsg(null);
     const { data, error } = await supabase
       .from('call_logs')
-      .select('created_at, call_type, call_reason, remark, creator_name, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, village)')
+      .select('created_at, call_type, call_reason, customer_type, remark, creator_name, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, village)')
       .order('created_at', { ascending: false });
 
     if (error || !data) {
@@ -315,12 +325,13 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       return;
     }
 
-    const headers = ['Cuastomer Ph No', 'Client', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date', 'Remark'];
+    const headers = ['Customer Ph No', 'Client', 'Customer Type', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date', 'Remark'];
     const rows = data.map((row) => {
       const customerData = Array.isArray(row.customers) ? row.customers[0] : row.customers;
       return {
-        'Cuastomer Ph No': customerData?.phone ?? '',
+        'Customer Ph No': customerData?.phone ?? '',
         Client: customerData?.client_id ?? '',
+        'Customer Type': row.customer_type ?? '',
         'Call Type': row.call_type ?? '',
         'Creator Name': row.creator_name ?? '',
         'Call Reason': row.call_reason ?? '',
@@ -352,6 +363,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
             <p className="text-sm text-teal-200">Call centre record management</p>
           </div>
           <nav aria-label="Application menu" className="flex items-center gap-2 rounded-lg bg-teal-900/30 p-1">
+            <button type="button" onClick={() => setView('history')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">History</button>
             {canReport && <button type="button" onClick={exportReport} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><FileSpreadsheet className="h-4 w-4" />Report</button>}
             {role === 'admin' && <button type="button" onClick={() => setView('users')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><ShieldCheck className="h-4 w-4" />Users</button>}
             <button
@@ -370,6 +382,12 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
+        ) : view === 'history' ? (
+          <CallHistory
+            onBack={() => setView('calls')}
+            callTypes={options.call_type}
+            callReasons={options.call_reason}
+          />
         ) : (
           <>
         {savedMsg && (
@@ -402,7 +420,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
 
             <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
 
-            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2">
+            <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3">
               <div className="relative">
                 <label className={labelCls}>Call Type</label>
                 <select className={selectCls} value={callType} onChange={(event) => setCallType(event.target.value)}>
@@ -416,6 +434,14 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
                 <select className={selectCls} value={callReason} onChange={(event) => setCallReason(event.target.value)}>
                   <option value="">Select call reason</option>
                   {options.call_reason.map((option) => <option key={option.id} value={option.label}>{option.label}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute bottom-3.5 right-3 h-4 w-4 text-slate-400" />
+              </div>
+              <div className="relative">
+                <label className={labelCls}>Customer Type</label>
+                <select className={selectCls} value={customerType} onChange={(event) => setCustomerType(event.target.value as 'Old' | 'New')}>
+                  <option value="Old">Old</option>
+                  <option value="New">New</option>
                 </select>
                 <ChevronDown className="pointer-events-none absolute bottom-3.5 right-3 h-4 w-4 text-slate-400" />
               </div>
