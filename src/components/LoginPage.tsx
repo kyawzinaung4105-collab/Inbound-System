@@ -1,10 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { LockKeyhole, PhoneCall } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, PhoneCall } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,7 +15,7 @@ export default function LoginPage() {
     setError(null);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-    if (signInError) setError('Email or password is incorrect.');
+    if (signInError) setError('Email or password is incorrect, or the account has not been confirmed.');
     setLoading(false);
   }
 
@@ -68,12 +69,20 @@ export default function LoginPage() {
               <LockKeyhole className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
               <input
                 required
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-4 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                 placeholder="Enter password"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="absolute right-3 top-3.5 text-slate-400 transition hover:text-slate-600"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
           {error && (
