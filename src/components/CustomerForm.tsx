@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { IdCard, FileText, MapPin, Home, Building2 } from 'lucide-react';
+import { IdCard, FileText, MapPin, Home, Building2, UserRound } from 'lucide-react';
 
 interface CustomerFormProps {
   mode: 'new' | 'existing';
   values: {
+    customer_name: string;
     client_id: string;
     nrc_no: string;
     detail_address: string;
@@ -18,38 +18,25 @@ const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition disabled:bg-slate-50 disabled:text-slate-500';
 
 export default function CustomerForm({ mode, values, onChange }: CustomerFormProps) {
-  const [revealed, setRevealed] = useState(mode === 'new');
-
-  if (mode === 'existing' && !revealed) {
-    return (
-      <button
-        type="button"
-        onClick={() => setRevealed(true)}
-        className="text-sm font-medium text-teal-700 hover:text-teal-800 hover:underline transition"
-      >
-        Edit customer details
-      </button>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {mode === 'existing' && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Customer details (loaded from history)
-          </span>
-          <button
-            type="button"
-            onClick={() => setRevealed(false)}
-            className="text-sm text-slate-500 hover:text-slate-700 transition"
-          >
-            Hide
-          </button>
-        </div>
-      )}
+      <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        {mode === 'existing' ? 'Customer details (loaded from history)' : 'Customer information'}
+      </span>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className={labelCls}>
+            <UserRound className="inline h-3.5 w-3.5 mr-1 text-slate-400" />
+            Customer Name
+          </label>
+          <input
+            className={inputCls}
+            value={values.customer_name}
+            onChange={(e) => onChange('customer_name', e.target.value)}
+            placeholder="Enter customer name"
+          />
+        </div>
         <div>
           <label className={labelCls}>
             <IdCard className="inline h-3.5 w-3.5 mr-1 text-slate-400" />

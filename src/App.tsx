@@ -8,6 +8,7 @@ import UserManagement from '@/components/UserManagement';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
+  customer_name: '',
   client_id: '',
   nrc_no: '',
   detail_address: '',
@@ -107,6 +108,7 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
     if (data) {
       setCustomer(data);
       setDetails({
+        customer_name: data.customer_name ?? '',
         client_id: data.client_id ?? '',
         nrc_no: data.nrc_no ?? '',
         detail_address: data.detail_address ?? '',
