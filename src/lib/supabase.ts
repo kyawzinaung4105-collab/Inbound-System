@@ -38,8 +38,10 @@ export interface Customer {
 export interface CallLog {
   id: string;
   customer_id: string;
+  user_id: string | null;
   call_type: string;
   call_reason: string;
+  customer_type: 'Old' | 'New';
   remark: string | null;
   creator_name: string | null;
   created_at: string;

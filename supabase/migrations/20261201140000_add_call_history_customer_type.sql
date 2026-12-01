@@ -1,8 +1,8 @@
--- Store Old/New classification per call record and allow signed-in staff to review/edit call history.
+-- Store Old/New classification per call record and keep signed-in call ownership.
 ALTER TABLE public.call_logs
   ADD COLUMN IF NOT EXISTS customer_type text;
 
--- Backfill historical records: the first recorded call for a customer is New; later calls are Old.
+-- Backfill historical customer type: the first call per customer is New; later calls are Old.
 WITH ranked_calls AS (
   SELECT
     id,
@@ -33,7 +33,18 @@ BEGIN
   END IF;
 END $$;
 
--- Every authenticated staff role can see today's call history.
+-- Ownership must use an immutable account ID, not the editable creator_name label.
+-- Legacy rows are intentionally not guessed from creator_name; unassigned rows remain visible to admins/supervisors.
+ALTER TABLE public.call_logs
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.call_logs
+  ALTER COLUMN user_id SET DEFAULT auth.uid();
+
+CREATE INDEX IF NOT EXISTS idx_call_logs_user_id_created_at
+  ON public.call_logs (user_id, created_at DESC);
+
+-- Keep the Yangon-day helper available for other database-side date checks.
 CREATE OR REPLACE FUNCTION public.is_today_in_yangon(record_time timestamptz)
 RETURNS boolean
 LANGUAGE sql STABLE
@@ -46,17 +57,31 @@ AS $$
   );
 $$;
 
+-- Admins and supervisors can read all rows; regular users can read only rows owned by their account.
+-- Drop legacy permissive policies first because PostgreSQL combines permissive policies with OR.
+DROP POLICY IF EXISTS "public_select_call_logs" ON public.call_logs;
 DROP POLICY IF EXISTS "admin_supervisor_select_call_logs" ON public.call_logs;
 DROP POLICY IF EXISTS "authenticated_select_call_logs" ON public.call_logs;
+DROP POLICY IF EXISTS "public_insert_call_logs" ON public.call_logs;
+DROP POLICY IF EXISTS "authenticated_insert_call_logs" ON public.call_logs;
+DROP POLICY IF EXISTS "public_update_call_logs" ON public.call_logs;
+DROP POLICY IF EXISTS "admin_supervisor_update_call_logs" ON public.call_logs;
+DROP POLICY IF EXISTS "authenticated_update_call_logs" ON public.call_logs;
+
 CREATE POLICY "authenticated_select_call_logs" ON public.call_logs
   FOR SELECT TO authenticated
-  USING (public.is_admin_or_supervisor() OR public.is_today_in_yangon(created_at));
+  USING (public.is_admin_or_supervisor() OR user_id = (SELECT auth.uid()));
 
--- Every authenticated staff role can edit the call-record fields shown in history.
-DROP POLICY IF EXISTS "authenticated_update_call_logs" ON public.call_logs;
+CREATE POLICY "authenticated_insert_call_logs" ON public.call_logs
+  FOR INSERT TO authenticated
+  WITH CHECK (user_id = (SELECT auth.uid()));
+
 CREATE POLICY "authenticated_update_call_logs" ON public.call_logs
   FOR UPDATE TO authenticated
-  USING (public.is_admin_or_supervisor() OR public.is_today_in_yangon(created_at))
-  WITH CHECK (public.is_admin_or_supervisor() OR public.is_today_in_yangon(created_at));
+  USING (public.is_admin_or_supervisor() OR user_id = (SELECT auth.uid()))
+  WITH CHECK (public.is_admin_or_supervisor() OR user_id = (SELECT auth.uid()));
 
-GRANT SELECT, UPDATE ON public.call_logs TO authenticated;
+-- The app uses signed-in accounts; anonymous access and deletion are not part of this permission model.
+REVOKE ALL PRIVILEGES ON TABLE public.call_logs FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.call_logs TO authenticated;
+REVOKE DELETE ON TABLE public.call_logs FROM authenticated;

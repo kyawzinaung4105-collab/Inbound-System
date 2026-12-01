@@ -1,23 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, X } from 'lucide-react';
-import { supabase, type CallOption } from '@/lib/supabase';
-
-interface CustomerSummary {
-  phone: string;
-  customer_name: string | null;
-}
-
-interface HistoryRecord {
-  id: string;
-  customer_id: string;
-  created_at: string;
-  call_type: string;
-  call_reason: string;
-  customer_type: 'Old' | 'New';
-  remark: string | null;
-  creator_name: string | null;
-  customers: CustomerSummary | CustomerSummary[] | null;
-}
+import DateRangeFilters from '@/components/DateRangeFilters';
+import { fetchCallLogsInRange, getLatestCallTimestamp, type CallLogRow } from '@/lib/callLogs';
+import {
+  describeDateFilter,
+  formatYangonDate,
+  getDateRange,
+  todayInYangon,
+  yangonDateFromTimestamp,
+  type DateFilterState,
+} from '@/lib/dateRange';
+import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 
 interface EditValues {
   call_type: string;
@@ -30,37 +23,44 @@ interface EditValues {
 const selectCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500';
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500';
 const labelCls = 'mb-1.5 block text-sm font-medium text-slate-700';
+const initialFilter: DateFilterState = {
+  mode: 'latest',
+  date: todayInYangon(),
+  dayCount: 7,
+  monthCount: 1,
+};
 
-function localDayRange() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
-  const start = new Date(`${part('year')}-${part('month')}-${part('day')}T00:00:00+06:30`);
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  return { start: start.toISOString(), end: end.toISOString() };
+function getCustomer(record: CallLogRow) {
+  return Array.isArray(record.customers) ? record.customers[0] ?? null : record.customers;
 }
 
-function getCustomer(record: HistoryRecord): CustomerSummary | null {
-  return Array.isArray(record.customers) ? record.customers[0] ?? null : record.customers;
+function displayTimestamp(value: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Yangon',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
 }
 
 export default function CallHistory({
   onBack,
   callTypes,
   callReasons,
+  role,
+  userId,
 }: {
   onBack: () => void;
   callTypes: CallOption[];
   callReasons: CallOption[];
+  role: AppRole;
+  userId: string;
 }) {
-  const [records, setRecords] = useState<HistoryRecord[]>([]);
+  const [records, setRecords] = useState<CallLogRow[]>([]);
+  const [filter, setFilter] = useState<DateFilterState>(initialFilter);
+  const [latestDate, setLatestDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<HistoryRecord | null>(null);
+  const [editing, setEditing] = useState<CallLogRow | null>(null);
   const [editValues, setEditValues] = useState<EditValues>({
     call_type: '',
     call_reason: '',
@@ -71,31 +71,44 @@ export default function CallHistory({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function loadTodayHistory() {
+  const loadHistory = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
     setError(null);
-    const { start, end } = localDayRange();
-    const { data, error: queryError } = await supabase
-      .from('call_logs')
-      .select('id, customer_id, created_at, call_type, call_reason, customer_type, remark, creator_name, customers(phone, customer_name)')
-      .gte('created_at', start)
-      .lt('created_at', end)
-      .order('created_at', { ascending: false });
 
-    if (queryError) {
-      setError('Could not load today’s history. Make sure the latest Supabase migration has been applied.');
+    let mostRecentDate: string | null = null;
+    const ownerId = role === 'user' ? userId : undefined;
+    if (activeFilter.mode === 'latest') {
+      const { data: latestRecord, error: latestError } = await getLatestCallTimestamp(ownerId);
+      if (latestError) {
+        setError('Could not load history. Apply the latest Supabase migrations and check database permissions.');
+        setRecords([]);
+        setLoading(false);
+        return;
+      }
+      mostRecentDate = yangonDateFromTimestamp(latestRecord?.created_at);
+      setLatestDate(mostRecentDate);
+      if (mostRecentDate) {
+        const latestDay = mostRecentDate;
+        setFilter((current) => ({ ...current, date: latestDay }));
+      }
+    }
+
+    const range = getDateRange(activeFilter, mostRecentDate);
+    const { data, error: queryError } = await fetchCallLogsInRange(range.start, range.end, ownerId);
+    if (queryError || !data) {
+      setError('Could not load history. Apply the latest Supabase migrations and check database permissions.');
       setRecords([]);
     } else {
-      setRecords((data ?? []) as unknown as HistoryRecord[]);
+      setRecords(data);
     }
     setLoading(false);
-  }
+  }, [role, userId]);
 
   useEffect(() => {
-    void loadTodayHistory();
-  }, []);
+    void loadHistory(initialFilter);
+  }, [loadHistory]);
 
-  function startEditing(record: HistoryRecord) {
+  function startEditing(record: CallLogRow) {
     setMessage(null);
     setEditing(record);
     setEditValues({
@@ -131,7 +144,7 @@ export default function CallHistory({
 
     setEditing(null);
     setMessage('Record updated.');
-    await loadTodayHistory();
+    await loadHistory(filter);
   }
 
   const customerTypeLabel = (value: string) => value === 'Old' ? 'Old' : 'New';
@@ -143,19 +156,35 @@ export default function CallHistory({
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="flex-1">
-          <h2 className="text-base font-semibold text-slate-900">Today’s Call History</h2>
-          <p className="text-sm text-slate-500">Records made today, based on Myanmar time.</p>
+          <h2 className="text-base font-semibold text-slate-900">Call History</h2>
+          <p className="text-sm text-slate-500">
+            {role === 'admin' || role === 'supervisor' ? 'View records from all users.' : 'View only your own call records.'} Dates use Myanmar time.
+          </p>
         </div>
-        <button type="button" onClick={() => void loadTodayHistory()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <button type="button" onClick={() => void loadHistory(filter)} disabled={loading} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           Refresh
         </button>
       </div>
 
-      {message && <p className="mb-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
-      {error && <p className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+      <DateRangeFilters
+        filter={filter}
+        onChange={setFilter}
+        onSearch={() => void loadHistory(filter)}
+        loading={loading}
+        searchLabel="Search History"
+        latestDate={latestDate}
+      />
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+        <span>{filter.mode === 'latest' && latestDate ? `Showing ${formatYangonDate(latestDate)}` : describeDateFilter(filter, latestDate)}</span>
+        <span>{records.length} record{records.length === 1 ? '' : 's'}</span>
+      </div>
+
+      {message && <p className="mt-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
+      {error && <p className="mt-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {editing && (
-        <form onSubmit={(event) => void saveEdit(event)} className="mb-6 rounded-xl border border-teal-200 bg-teal-50/50 p-4 sm:p-5">
+        <form onSubmit={(event) => void saveEdit(event)} className="mt-5 rounded-xl border border-teal-200 bg-teal-50/50 p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="font-semibold text-slate-900">Edit call record</h3>
             <button type="button" onClick={() => setEditing(null)} className="rounded p-1 text-slate-500 hover:bg-white" aria-label="Cancel editing">
@@ -205,15 +234,15 @@ export default function CallHistory({
       )}
 
       {loading ? (
-        <p className="py-8 text-center text-sm text-slate-500">Loading today’s records...</p>
+        <p className="py-8 text-center text-sm text-slate-500">Loading call history...</p>
       ) : records.length === 0 && !error ? (
-        <p className="py-8 text-center text-sm text-slate-500">No calls have been recorded today.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <p className="py-8 text-center text-sm text-slate-500">No calls match this date range.</p>
+      ) : records.length > 0 ? (
+        <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
           <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Time</th>
+                <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Customer Type</th>
@@ -229,7 +258,7 @@ export default function CallHistory({
                 const customer = getCustomer(record);
                 return (
                   <tr key={record.id} className="align-top text-slate-700">
-                    <td className="whitespace-nowrap px-4 py-3">{new Date(record.created_at).toLocaleTimeString()}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{displayTimestamp(record.created_at)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{customer?.customer_name || '—'}</td>
                     <td className="px-4 py-3">{customerTypeLabel(record.customer_type)}</td>
@@ -248,7 +277,7 @@ export default function CallHistory({
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
     </section>
   );
 }
