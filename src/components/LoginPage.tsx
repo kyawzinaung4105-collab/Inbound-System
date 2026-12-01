@@ -1,0 +1,96 @@
+import { FormEvent, useState } from 'react';
+import { LockKeyhole, PhoneCall } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+
+export default function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) setError('Email or password is incorrect.');
+    setLoading(false);
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <header className="bg-teal-800 text-white shadow-lg">
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-5 sm:px-6">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 ring-1 ring-teal-600">
+            <PhoneCall className="h-6 w-6" />
+          </div>
+          <div className="flex-1">
+            <h1 className="text-lg font-semibold leading-tight">Inbound Call System</h1>
+            <p className="text-sm text-teal-200">Call centre record management</p>
+          </div>
+          <nav aria-label="Authentication menu" className="rounded-lg bg-teal-900/30 p-1">
+            <span className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white">
+              <LockKeyhole className="h-4 w-4" />
+              Login
+            </span>
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex min-h-[calc(100vh-88px)] items-center justify-center px-4">
+      <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+        <div className="mb-7 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 text-white ring-1 ring-teal-600">
+            <PhoneCall className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold leading-tight text-slate-900">Inbound Call System</h1>
+            <p className="text-sm text-slate-500">Sign in to continue</p>
+          </div>
+        </div>
+
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+              placeholder="Enter email"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+            <div className="relative">
+              <LockKeyhole className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+              <input
+                required
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-4 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                placeholder="Enter password"
+              />
+            </div>
+          </div>
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+              {error}
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60"
+          >
+            {loading ? 'Signing in...' : 'Login'}
+          </button>
+        </form>
+      </section>
+      </main>
+    </div>
+  );
+}
