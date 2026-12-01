@@ -13,6 +13,15 @@ export const supabase = createClient(
   supabaseAnonKey
 );
 
+export type AppRole = 'admin' | 'supervisor' | 'user';
+
+export interface Profile {
+  id: string;
+  email: string;
+  role: AppRole;
+  created_at: string;
+}
+
 export interface Customer {
   id: string;
   phone: string;

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, FileSpreadsheet, LogOut, MessageSquare, PhoneCall, UserCircle2 } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, LogOut, MessageSquare, PhoneCall, ShieldCheck, UserCircle2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { supabase, type Customer, type CallOption } from '@/lib/supabase';
+import { supabase, type AppRole, type Customer, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
+import UserManagement from '@/components/UserManagement';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
@@ -28,6 +29,8 @@ function normalizePhone(value: string) {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [role, setRole] = useState<AppRole>('user');
+  const [roleLoading, setRoleLoading] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -42,13 +45,25 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (authLoading) return null;
+  useEffect(() => {
+    if (!session) {
+      setRoleLoading(false);
+      return;
+    }
+    setRoleLoading(true);
+    supabase.from('profiles').select('role').eq('id', session.user.id).maybeSingle().then(({ data }) => {
+      setRole((data?.role as AppRole | undefined) ?? 'user');
+      setRoleLoading(false);
+    });
+  }, [session]);
+
+  if (authLoading || roleLoading) return null;
   if (!session) return <LoginPage />;
 
-  return <CallLoggingApp onSignOut={() => supabase.auth.signOut()} />;
+  return <CallLoggingApp role={role} onSignOut={() => supabase.auth.signOut()} />;
 }
 
-function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unknown }> }) {
+function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => Promise<{ error: unknown }> }) {
   const [phone, setPhone] = useState('');
   const [lookupState, setLookupState] = useState<'idle' | 'found' | 'notfound'>('idle');
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -61,6 +76,7 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState(false);
   const [reportMsg, setReportMsg] = useState<string | null>(null);
+  const [view, setView] = useState<'calls' | 'users'>('calls');
   const [options, setOptions] = useState<{ call_type: CallOption[]; call_reason: CallOption[] }>({
     call_type: [],
     call_reason: [],
@@ -168,6 +184,7 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
   }
 
   async function exportReport() {
+    if (role === 'user') return;
     setReportMsg(null);
     const { data, error } = await supabase
       .from('call_logs')
@@ -218,6 +235,7 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
   }
 
   const isNewCustomer = lookupState === 'notfound';
+  const canReport = role === 'admin' || role === 'supervisor';
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -231,14 +249,8 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
             <p className="text-sm text-teal-200">Call centre record management</p>
           </div>
           <nav aria-label="Application menu" className="flex items-center gap-2 rounded-lg bg-teal-900/30 p-1">
-            <button
-              type="button"
-              onClick={exportReport}
-              className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Report
-            </button>
+            {canReport && <button type="button" onClick={exportReport} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><FileSpreadsheet className="h-4 w-4" />Report</button>}
+            {role === 'admin' && <button type="button" onClick={() => setView('users')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><ShieldCheck className="h-4 w-4" />Users</button>}
             <button
               type="button"
               onClick={() => void onSignOut()}
@@ -253,6 +265,10 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        {view === 'users' && role === 'admin' ? (
+          <UserManagement onBack={() => setView('calls')} />
+        ) : (
+          <>
         {savedMsg && (
           <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
             Call record saved successfully.
@@ -319,6 +335,8 @@ function CallLoggingApp({ onSignOut }: { onSignOut: () => Promise<{ error: unkno
               <button type="button" disabled={saving} onClick={() => void handleSave(false)} className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60">Save & New Customer</button>
             </div>
           </section>
+        )}
+          </>
         )}
       </main>
     </div>
