@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PhoneCall, MessageSquare, ChevronDown, UserCircle2, History } from 'lucide-react';
 import { supabase, type Customer, type CallLog, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
@@ -17,6 +17,10 @@ const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
 const selectCls =
   'w-full appearance-none rounded-lg border border-slate-300 bg-white px-4 py-3 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
+
+function normalizePhone(value: string) {
+  return value.replace(/\D/g, '');
+}
 
 export default function App() {
   const [phone, setPhone] = useState('');
@@ -48,8 +52,12 @@ export default function App() {
     });
   }
 
+  useEffect(() => {
+    void loadOptions();
+  }, []);
+
   async function handleLookup() {
-    const digits = phone.trim();
+    const digits = normalizePhone(phone);
     if (!digits) return;
     setSavedMsg(false);
     setSaveError(null);
@@ -111,7 +119,7 @@ export default function App() {
     } else {
       const { data, error } = await supabase
         .from('customers')
-        .insert({ phone: phone.trim(), ...details })
+        .insert({ phone: normalizePhone(phone), ...details })
         .select()
         .maybeSingle();
       if (error || !data) {
