@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { User, IdCard, FileText, MapPin, Home, Building2 } from 'lucide-react';
+import { IdCard, FileText, MapPin, Home, Building2 } from 'lucide-react';
 
 interface CustomerFormProps {
   mode: 'new' | 'existing';
   values: {
-    customer_name: string;
     client_id: string;
     nrc_no: string;
     detail_address: string;
@@ -51,18 +50,6 @@ export default function CustomerForm({ mode, values, onChange }: CustomerFormPro
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className={labelCls}>
-            <User className="inline h-3.5 w-3.5 mr-1 text-slate-400" />
-            Customer Name
-          </label>
-          <input
-            className={inputCls}
-            value={values.customer_name}
-            onChange={(e) => onChange('customer_name', e.target.value)}
-            placeholder="Enter customer name"
-          />
-        </div>
         <div>
           <label className={labelCls}>
             <IdCard className="inline h-3.5 w-3.5 mr-1 text-slate-400" />

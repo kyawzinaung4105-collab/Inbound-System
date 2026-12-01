@@ -8,7 +8,6 @@ import UserManagement from '@/components/UserManagement';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
-  customer_name: '',
   client_id: '',
   nrc_no: '',
   detail_address: '',
@@ -108,7 +107,6 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
     if (data) {
       setCustomer(data);
       setDetails({
-        customer_name: data.customer_name ?? '',
         client_id: data.client_id ?? '',
         nrc_no: data.nrc_no ?? '',
         detail_address: data.detail_address ?? '',
@@ -196,28 +194,12 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
       return;
     }
 
-    const headers = [
-      'Cuastomer Ph No',
-      'Client',
-      'NRC',
-      'Adress',
-      'Branch Name',
-      'Village',
-      'Call Type',
-      'Creator Name',
-      'Call Reason',
-      'Created Date',
-      'Remark',
-    ];
+    const headers = ['Cuastomer Ph No', 'Client', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date', 'Remark'];
     const rows = data.map((row) => {
       const customerData = Array.isArray(row.customers) ? row.customers[0] : row.customers;
       return {
         'Cuastomer Ph No': customerData?.phone ?? '',
         Client: customerData?.client_id ?? '',
-        NRC: customerData?.nrc_no ?? '',
-        Adress: customerData?.detail_address ?? '',
-        'Branch Name': customerData?.branch_name ?? '',
-        Village: customerData?.village ?? '',
         'Call Type': row.call_type ?? '',
         'Creator Name': row.creator_name ?? '',
         'Call Reason': row.call_reason ?? '',
