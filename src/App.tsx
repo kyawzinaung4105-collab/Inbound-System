@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, FileSpreadsheet, LogOut, MessageSquare, PhoneCall, ShieldCheck, UserCircle2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { supabase, type AppRole, type Customer, type CallOption } from '@/lib/supabase';
+import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
@@ -15,6 +15,91 @@ const emptyCustomer = {
   village: '',
   branch_name: '',
 };
+
+type LookupState = 'idle' | 'found' | 'notfound';
+type CallView = 'calls' | 'users';
+
+interface CallDraft {
+  phone: string;
+  lookupState: LookupState;
+  customerId: string | null;
+  details: typeof emptyCustomer;
+  callType: string;
+  callReason: string;
+  remark: string;
+  view: CallView;
+  scrollY: number;
+}
+
+function getDraftKey(userId: string) {
+  return `inbound-call-draft:${userId}`;
+}
+
+function readCallDraft(userId: string): CallDraft {
+  const fallback: CallDraft = {
+    phone: '',
+    lookupState: 'idle',
+    customerId: null,
+    details: { ...emptyCustomer },
+    callType: '',
+    callReason: '',
+    remark: '',
+    view: 'calls',
+    scrollY: 0,
+  };
+
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const stored = window.sessionStorage.getItem(getDraftKey(userId));
+    if (!stored) return fallback;
+
+    const parsed = JSON.parse(stored) as Partial<CallDraft>;
+    const savedDetails = (parsed.details && typeof parsed.details === 'object'
+      ? parsed.details
+      : {}) as Partial<typeof emptyCustomer>;
+    const asText = (value: unknown) => (typeof value === 'string' ? value : '');
+
+    return {
+      phone: asText(parsed.phone),
+      lookupState: parsed.lookupState === 'found' || parsed.lookupState === 'notfound' ? parsed.lookupState : 'idle',
+      customerId: typeof parsed.customerId === 'string' ? parsed.customerId : null,
+      details: {
+        customer_name: asText(savedDetails.customer_name),
+        client_id: asText(savedDetails.client_id),
+        nrc_no: asText(savedDetails.nrc_no),
+        detail_address: asText(savedDetails.detail_address),
+        village: asText(savedDetails.village),
+        branch_name: asText(savedDetails.branch_name),
+      },
+      callType: asText(parsed.callType),
+      callReason: asText(parsed.callReason),
+      remark: asText(parsed.remark),
+      view: parsed.view === 'users' ? 'users' : 'calls',
+      scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function persistCallDraft(userId: string, draft: CallDraft) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(getDraftKey(userId), JSON.stringify(draft));
+  } catch {
+    // Continue normally if browser storage is unavailable.
+  }
+}
+
+function clearCallDraft(userId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(getDraftKey(userId));
+  } catch {
+    // Continue with sign-out if browser storage is unavailable.
+  }
+}
 
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
 const inputCls =
@@ -60,23 +145,34 @@ export default function App() {
   if (authLoading || roleLoading) return null;
   if (!session) return <LoginPage />;
 
-  return <CallLoggingApp role={role} onSignOut={() => supabase.auth.signOut()} />;
+  return (
+    <CallLoggingApp
+      key={session.user.id}
+      role={role}
+      userId={session.user.id}
+      userEmail={session.user.email ?? ''}
+      onSignOut={async () => {
+        clearCallDraft(session.user.id);
+        return supabase.auth.signOut();
+      }}
+    />
+  );
 }
 
-function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => Promise<{ error: unknown }> }) {
-  const [phone, setPhone] = useState('');
-  const [lookupState, setLookupState] = useState<'idle' | 'found' | 'notfound'>('idle');
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [details, setDetails] = useState(emptyCustomer);
-  const [callType, setCallType] = useState('');
-  const [callReason, setCallReason] = useState('');
-  const [remark, setRemark] = useState('');
-  const [creatorName, setCreatorName] = useState('');
+function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole; userId: string; userEmail: string; onSignOut: () => Promise<{ error: unknown }> }) {
+  const [initialDraft] = useState(() => readCallDraft(userId));
+  const [phone, setPhone] = useState(initialDraft.phone);
+  const [lookupState, setLookupState] = useState<LookupState>(initialDraft.lookupState);
+  const [customerId, setCustomerId] = useState<string | null>(initialDraft.customerId);
+  const [details, setDetails] = useState(initialDraft.details);
+  const [callType, setCallType] = useState(initialDraft.callType);
+  const [callReason, setCallReason] = useState(initialDraft.callReason);
+  const [remark, setRemark] = useState(initialDraft.remark);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState(false);
   const [reportMsg, setReportMsg] = useState<string | null>(null);
-  const [view, setView] = useState<'calls' | 'users'>('calls');
+  const [view, setView] = useState<CallView>(initialDraft.view);
   const [options, setOptions] = useState<{ call_type: CallOption[]; call_reason: CallOption[] }>({
     call_type: [],
     call_reason: [],
@@ -95,6 +191,31 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
     void loadOptions();
   }, []);
 
+  useEffect(() => {
+    const draft: CallDraft = {
+      phone,
+      lookupState,
+      customerId,
+      details,
+      callType,
+      callReason,
+      remark,
+      view,
+      scrollY: window.scrollY,
+    };
+    persistCallDraft(userId, draft);
+
+    const saveScrollPosition = () => persistCallDraft(userId, { ...draft, scrollY: window.scrollY });
+    window.addEventListener('pagehide', saveScrollPosition);
+    return () => window.removeEventListener('pagehide', saveScrollPosition);
+  }, [userId, phone, lookupState, customerId, details, callType, callReason, remark, view]);
+
+  useEffect(() => {
+    if (initialDraft.scrollY > 0) {
+      window.requestAnimationFrame(() => window.scrollTo(0, initialDraft.scrollY));
+    }
+  }, []);
+
   async function handleLookup() {
     const digits = normalizePhone(phone);
     if (!digits) return;
@@ -106,7 +227,7 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
       return;
     }
     if (data) {
-      setCustomer(data);
+      setCustomerId(data.id);
       setDetails({
         customer_name: data.customer_name ?? '',
         client_id: data.client_id ?? '',
@@ -117,13 +238,13 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
       });
       setLookupState('found');
     } else {
-      setCustomer(null);
+      setCustomerId(null);
       setDetails(emptyCustomer);
       setLookupState('notfound');
     }
   }
 
-  async function handleSave(saveAndNew: boolean) {
+  async function handleSave() {
     if (!callType || !callReason) {
       setSaveError('Please choose Call Type and Call Reason.');
       return;
@@ -131,12 +252,12 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
     setSaving(true);
     setSaveError(null);
 
-    let customerId = customer?.id;
-    if (customerId) {
+    let savedCustomerId = customerId;
+    if (savedCustomerId) {
       const { error } = await supabase
         .from('customers')
         .update({ ...details, updated_at: new Date().toISOString() })
-        .eq('id', customerId);
+        .eq('id', savedCustomerId);
       if (error) {
         setSaving(false);
         setSaveError('Could not update customer details.');
@@ -153,16 +274,16 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
         setSaveError('Could not save customer details.');
         return;
       }
-      customerId = data.id;
-      setCustomer(data);
+      savedCustomerId = data.id;
+      setCustomerId(data.id);
     }
 
     const { error: logError } = await supabase.from('call_logs').insert({
-      customer_id: customerId,
+      customer_id: savedCustomerId,
       call_type: callType,
       call_reason: callReason,
       remark: remark || null,
-      creator_name: creatorName || null,
+      creator_name: userEmail || null,
     });
     setSaving(false);
     if (logError) {
@@ -173,14 +294,12 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
     setCallType('');
     setCallReason('');
     setRemark('');
+    setPhone('');
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setLookupState('idle');
     setSavedMsg(true);
-    if (!saveAndNew) {
-      setPhone('');
-      setCustomer(null);
-      setDetails(emptyCustomer);
-      setLookupState('idle');
-      setTimeout(() => setSavedMsg(false), 4000);
-    }
+    setTimeout(() => setSavedMsg(false), 4000);
   }
 
   async function exportReport() {
@@ -309,14 +428,13 @@ function CallLoggingApp({ role, onSignOut }: { role: AppRole; onSignOut: () => P
 
             <div className="mt-4 max-w-xs">
               <label className={labelCls}>Creator Name</label>
-              <input className={inputCls} value={creatorName} onChange={(event) => setCreatorName(event.target.value)} placeholder="Your name" />
+              <input className={inputCls + ' bg-slate-50'} value={userEmail} readOnly aria-readonly="true" />
             </div>
 
             {saveError && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{saveError}</div>}
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button type="button" disabled={saving} onClick={() => void handleSave(true)} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{saving ? 'Saving...' : 'Save & Add Another Call'}</button>
-              <button type="button" disabled={saving} onClick={() => void handleSave(false)} className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-60">Save & New Customer</button>
+              <button type="button" disabled={saving} onClick={() => void handleSave()} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{saving ? 'Saving...' : 'Save & New Customer'}</button>
             </div>
           </section>
         )}
