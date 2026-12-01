@@ -93,7 +93,6 @@ CREATE POLICY "authenticated_select_call_options" ON public.call_options
   FOR SELECT TO authenticated USING (true);
 
 -- Set the first Main Admin after creating the account in Supabase Auth.
--- Replace the email only if the initial administrator changes:
 UPDATE public.profiles
 SET role = 'admin'
 WHERE lower(email) = lower('kyawzinaung4105@gmail.com');

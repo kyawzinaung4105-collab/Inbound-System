@@ -3,10 +3,10 @@ import { createClient } from '@supabase/supabase-js';
 // VITE_* values are public frontend configuration. The fallback keeps the
 // deployed app bootable when the hosting project has not copied .env yet.
 const supabaseUrl =
-  import.meta.env.VITE_SUPABASE_URL || 'https://zmnlwgppdjcmttcpvage.supabase.co';
+  import.meta.env.VITE_SUPABASE_URL || 'https://prfxjqesysimwupllxrp.supabase.co';
 const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inptbmx3Z3BwZGpjbXR0Y3B2YWdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwOTY0MDYsImV4cCI6MjExMTY3MjQwNn0.g7lWjM3abDW-OkPYNwiP-UWyCqC8jgm5f-fHyWrqEJI';
+  'sb_publishable_wOBkACcOo-cpL9PElW_oBg_OKzJLWWL';
 
 export const supabase = createClient(
   supabaseUrl,
