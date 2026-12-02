@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangeFilters from '@/components/DateRangeFilters';
+import { supabase } from '@/lib/supabase';
 import { fetchCallLogsInRange, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
@@ -34,6 +35,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
   const [records, setRecords] = useState<CallLogRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadReport = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
@@ -56,6 +58,31 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     void loadReport(initialFilter);
   }, [loadReport]);
+
+  async function deleteReportData() {
+    if (!records.length || deleting) return;
+    const range = getDateRange(filter);
+    const confirmed = window.confirm(
+      `Delete ${records.length} call report record${records.length === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setMessage(null);
+    const { error } = await supabase
+      .from('call_logs')
+      .delete()
+      .gte('created_at', range.start)
+      .lt('created_at', range.end);
+    if (error) {
+      setDeleting(false);
+      setMessage(`Could not delete call report data. ${error.message}`);
+      return;
+    }
+    await loadReport(filter);
+    setDeleting(false);
+    setMessage(`${records.length} call report record${records.length === 1 ? '' : 's'} deleted. Customer Database records were kept.`);
+  }
 
   function exportReport() {
     if (!records.length) return;
@@ -91,7 +118,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         </button>
         <div className="flex-1">
           <h2 className="text-base font-semibold text-slate-900">Call Report</h2>
-          <p className="text-sm text-slate-500">Search call records by date and export the matching results.</p>
+          <p className="text-sm text-slate-500">Search, export, or permanently delete call records for the selected date range. Customer Database is kept.</p>
         </div>
       </div>
 
@@ -110,14 +137,24 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
           <FileSpreadsheet className="h-4 w-4 text-teal-700" />
           {records.length} matching record{records.length === 1 ? '' : 's'}
         </div>
-        <button
-          type="button"
-          onClick={exportReport}
-          disabled={loading || records.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" /> Export Excel
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={exportReport}
+            disabled={loading || deleting || records.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> Export Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => void deleteReportData()}
+            disabled={loading || deleting || records.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" /> {deleting ? 'Deleting...' : 'Delete Report Data'}
+          </button>
+        </div>
       </div>
 
       {loading ? (
