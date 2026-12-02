@@ -123,6 +123,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [role, setRole] = useState<AppRole>('user');
   const [roleLoading, setRoleLoading] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -143,8 +144,9 @@ export default function App() {
       return;
     }
     setRoleLoading(true);
-    supabase.from('profiles').select('role').eq('id', session.user.id).maybeSingle().then(({ data }) => {
+    supabase.from('profiles').select('role').eq('id', session.user.id).maybeSingle().then(({ data, error }) => {
       setRole((data?.role as AppRole | undefined) ?? 'user');
+      setRoleError(error ? `Could not load your account permissions. ${error.message}` : null);
       setRoleLoading(false);
     });
   }, [session]);
@@ -159,6 +161,7 @@ export default function App() {
       userId={session.user.id}
       userEmail={session.user.email ?? ''}
       userName={String(session.user.user_metadata?.full_name ?? session.user.user_metadata?.name ?? session.user.email ?? 'User')}
+      initialError={roleError}
       onSignOut={async () => {
         clearCallDraft(session.user.id);
         return supabase.auth.signOut();
@@ -167,7 +170,7 @@ export default function App() {
   );
 }
 
-function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role: AppRole; userId: string; userEmail: string; userName: string; onSignOut: () => Promise<{ error: unknown }> }) {
+function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSignOut }: { role: AppRole; userId: string; userEmail: string; userName: string; initialError: string | null; onSignOut: () => Promise<{ error: unknown }> }) {
   const [initialDraft] = useState(() => readCallDraft(userId));
   const [phone, setPhone] = useState(initialDraft.phone);
   const [lookupState, setLookupState] = useState<LookupState>(initialDraft.lookupState);
@@ -187,10 +190,15 @@ function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role
     call_type: [],
     call_reason: [],
   });
+  const [optionsError, setOptionsError] = useState<string | null>(null);
 
   async function loadOptions() {
     const { data, error } = await supabase.from('call_options').select('*').order('label');
-    if (error || !data) return;
+    if (error || !data) {
+      setOptionsError(error ? `Could not load call options. ${error.message}` : 'Could not load call options.');
+      return;
+    }
+    setOptionsError(null);
     setOptions({
       call_type: data.filter((option) => option.category === 'call_type'),
       call_reason: data.filter((option) => option.category === 'call_reason'),
@@ -387,6 +395,14 @@ function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        {(initialError || optionsError) && (
+          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <p className="font-semibold">Some system functions are unavailable.</p>
+            {initialError && <p className="mt-1">{initialError}</p>}
+            {optionsError && <p className="mt-1">{optionsError}</p>}
+            <button type="button" onClick={() => void loadOptions()} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800">Retry</button>
+          </div>
+        )}
         {view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
         ) : view === 'import' && canReport ? (

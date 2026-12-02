@@ -1,13 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-// In production, route Supabase Auth/Data API requests through the same-origin
-// Vercel proxy so users do not need direct access to the Supabase hostname.
-// Local development can still use VITE_SUPABASE_URL or the direct fallback.
+// In production, always route Supabase Auth/Data API requests through the
+// same-origin Vercel proxy.  Do not let a production VITE_SUPABASE_URL
+// override this: some networks block the Supabase hostname while allowing the
+// deployed application hostname.  VITE_SUPABASE_URL remains useful locally.
 const supabaseUrl =
-  import.meta.env.VITE_SUPABASE_URL ||
-  (import.meta.env.PROD && typeof window !== 'undefined'
+  import.meta.env.PROD && typeof window !== 'undefined'
     ? `${window.location.origin}/api/supabase`
-    : 'https://prfxjqesysimwupllxrp.supabase.co');
+    : import.meta.env.VITE_SUPABASE_URL || 'https://prfxjqesysimwupllxrp.supabase.co';
 const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   'sb_publishable_wOBkACcOo-cpL9PElW_oBg_OKzJLWWL';
