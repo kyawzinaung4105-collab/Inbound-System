@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/supabase/:path*",
+      "destination": "https://prfxjqesysimwupllxrp.supabase.co/:path*"
+    }
+  ]
+}
