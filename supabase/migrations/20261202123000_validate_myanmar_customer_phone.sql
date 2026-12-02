@@ -11,7 +11,7 @@ BEGIN
   ) THEN
     ALTER TABLE public.customers
       ADD CONSTRAINT customers_phone_myanmar_format
-      CHECK (phone ~ '^09[2-9][0-9]{7,8}$')
+      CHECK (phone ~ '^(09[2-9][0-9]{7,8}|01[0-9]{7,8})$')
       NOT VALID;
   END IF;
 END $$;
