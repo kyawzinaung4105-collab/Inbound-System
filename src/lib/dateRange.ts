@@ -1,4 +1,4 @@
-export type DateFilterMode = 'latest' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
+export type DateFilterMode = 'today' | 'latest' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
 
 export interface DateFilterState {
   mode: DateFilterMode;
@@ -63,6 +63,10 @@ export function getDateRange(filter: DateFilterState, latestDate?: string | null
   let endDateExclusive: string;
 
   switch (filter.mode) {
+    case 'today':
+      startDate = today;
+      endDateExclusive = shiftDays(today, 1);
+      break;
     case 'date':
       startDate = filter.date || today;
       endDateExclusive = shiftDays(startDate, 1);
@@ -110,6 +114,8 @@ export function formatYangonDate(dateKey: string): string {
 
 export function describeDateFilter(filter: DateFilterState, latestDate?: string | null): string {
   switch (filter.mode) {
+    case 'today':
+      return `Today: ${todayInYangon()}`;
     case 'date':
       return `Date: ${filter.date || todayInYangon()}`;
     case 'last7':

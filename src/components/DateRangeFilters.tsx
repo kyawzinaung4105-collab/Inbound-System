@@ -30,6 +30,7 @@ export default function DateRangeFilters({
             value={filter.mode}
             onChange={(event) => onChange({ ...filter, mode: event.target.value as DateFilterState['mode'] })}
           >
+            <option value="today">Today</option>
             <option value="latest">Latest day</option>
             <option value="date">Specific date</option>
             <option value="last7">Last 7 days</option>
@@ -96,6 +97,7 @@ export default function DateRangeFilters({
           {latestDate ? `Showing the most recent date with records: ${latestDate}.` : 'The most recent date with records is selected automatically.'}
         </p>
       )}
+      {filter.mode === 'today' && <p className="mt-3 text-xs text-slate-500">Showing only records created today in Myanmar time. If nobody has entered a call today, the result will be blank.</p>}
       {filter.mode === 'last7' && <p className="mt-3 text-xs text-slate-500">Includes today and the previous six calendar days in Myanmar time.</p>}
       {filter.mode === 'lastDays' && <p className="mt-3 text-xs text-slate-500">Includes today and the previous {Math.max(0, filter.dayCount - 1)} calendar days in Myanmar time.</p>}
       {filter.mode === 'lastMonths' && <p className="mt-3 text-xs text-slate-500">Searches from the same date {Math.max(1, filter.monthCount)} months ago through today in Myanmar time.</p>}
