@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, FileSpreadsheet, LogOut, MessageSquare, PhoneCall, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, LogOut, Menu, MessageSquare, PhoneCall, Settings, ShieldCheck, UserCircle2, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
@@ -178,6 +178,8 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState(false);
   const [view, setView] = useState<CallView>(initialDraft.view);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [options, setOptions] = useState<{ call_type: CallOption[]; call_reason: CallOption[] }>({
     call_type: [],
     call_reason: [],
@@ -316,6 +318,12 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
   const isNewCustomer = lookupState === 'notfound';
   const canReport = role === 'admin' || role === 'supervisor';
 
+  function navigate(nextView: CallView) {
+    setView(nextView);
+    setMobileMenuOpen(false);
+    setSettingsOpen(false);
+  }
+
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="bg-teal-800 text-white shadow-lg">
@@ -327,20 +335,34 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
             <h1 className="text-lg font-semibold leading-tight">Inbound Call System</h1>
             <p className="text-sm text-teal-200">Call centre record management</p>
           </div>
-          <nav aria-label="Application menu" className="flex items-center gap-2 rounded-lg bg-teal-900/30 p-1">
-            <button type="button" onClick={() => setView('history')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">History</button>
-            {canReport && <button type="button" onClick={() => setView('report')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><FileSpreadsheet className="h-4 w-4" />Report</button>}
-            {canReport && <button type="button" onClick={() => setView('options')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">Dropdowns</button>}
-            {role === 'admin' && <button type="button" onClick={() => setView('users')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><ShieldCheck className="h-4 w-4" />Users</button>}
-            <button
-              type="button"
-              onClick={() => void onSignOut()}
-              className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
-              title="Logout"
-            >
-              <LogOut className="h-4 w-4" />
-              Login / Logout
+          <nav aria-label="Application menu" className="relative">
+            <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg bg-teal-900/40 p-2.5 text-white transition hover:bg-teal-900/70 sm:hidden" aria-label="Open menu">
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
+            <div className="hidden items-center gap-1 rounded-xl bg-teal-900/30 p-1 sm:flex">
+              <button type="button" onClick={() => navigate('calls')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">Home</button>
+              <button type="button" onClick={() => navigate('history')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">History</button>
+              {canReport && <button type="button" onClick={() => navigate('report')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"><FileSpreadsheet className="h-4 w-4" />Report</button>}
+              <div className="relative">
+                <button type="button" onClick={() => setSettingsOpen((open) => !open)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 ${settingsOpen ? 'bg-white/15' : ''}`}><Settings className="h-4 w-4" />Settings</button>
+                {settingsOpen && (
+                  <div className="absolute right-0 top-12 z-20 w-52 rounded-xl bg-white p-1.5 text-slate-700 shadow-xl ring-1 ring-slate-200">
+                    {canReport && <button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-50">Dropdown Management</button>}
+                    {role === 'admin' && <button type="button" onClick={() => navigate('users')} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-slate-50"><ShieldCheck className="h-4 w-4 text-teal-700" />User Management</button>}
+                  </div>
+                )}
+              </div>
+              <button type="button" onClick={() => void onSignOut()} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15" title="Logout"><LogOut className="h-4 w-4" />Logout</button>
+            </div>
+            {mobileMenuOpen && (
+              <div className="absolute right-0 top-12 z-20 w-64 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-slate-200 sm:hidden">
+                <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
+                <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
+                {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
+                {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Dropdown Management</button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><ShieldCheck className="h-4 w-4 text-teal-700" />User Management</button>}</div>}
+                <button type="button" onClick={() => void onSignOut()} className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-slate-100 px-4 py-3 pt-4 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-4 w-4" />Logout</button>
+              </div>
+            )}
           </nav>
         </div>
       </header>
