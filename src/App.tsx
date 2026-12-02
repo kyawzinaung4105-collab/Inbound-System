@@ -427,7 +427,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role
               <UserCircle2 className={`h-5 w-5 ${isNewCustomer ? 'text-amber-600' : 'text-teal-700'}`} />
               <h2 className="flex-1 text-base font-semibold text-slate-900">{isNewCustomer ? 'New customer' : 'Returning customer'}</h2>
               {isNewCustomer && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Please fill in the details below</span>}
-              <button type="button" onClick={handleBackToPhone} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><ArrowLeft className="h-3.5 w-3.5" />Back to Phone Number</button>
+              <button type="button" onClick={handleBackToPhone} disabled={saving} className="inline-flex items-center gap-2 rounded-lg border-2 border-amber-400 bg-amber-100 px-4 py-2.5 text-sm font-bold text-amber-900 shadow-sm hover:bg-amber-200 hover:shadow-md disabled:opacity-60"><ArrowLeft className="h-4 w-4" />Back to Phone Number</button>
             </div>
 
             <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
