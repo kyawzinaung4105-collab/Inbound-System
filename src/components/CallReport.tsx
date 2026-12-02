@@ -79,14 +79,20 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
 
     setDeleting(true);
     setMessage(null);
-    const { error } = await supabase
+    const { data: deletedRecords, error } = await supabase
       .from('call_logs')
       .delete()
       .gte('created_at', range.start)
-      .lt('created_at', range.end);
+      .lt('created_at', range.end)
+      .select('id');
     if (error) {
       setDeleting(false);
       setMessage(`Could not delete call report data. ${error.message}`);
+      return;
+    }
+    if (!deletedRecords?.length) {
+      setDeleting(false);
+      setMessage('No call report records were deleted. Check that your account is Admin or Supervisor and that the latest Supabase permissions are applied.');
       return;
     }
     await loadReport(filter);
