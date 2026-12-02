@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
@@ -257,6 +257,17 @@ function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role
     }
   }
 
+  function handleBackToPhone() {
+    setLookupState('idle');
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCallType('');
+    setCallReason('');
+    setCustomerType('New');
+    setRemark('');
+    setSaveError(null);
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
   async function handleSave() {
     if (!callType || !callReason) {
       setSaveError('Please choose Call Type and Call Reason.');
@@ -412,10 +423,11 @@ function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role
 
         {lookupState !== 'idle' && (
           <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
-            <div className="mb-5 flex items-center gap-2.5">
+            <div className="mb-5 flex flex-wrap items-center gap-2.5">
               <UserCircle2 className={`h-5 w-5 ${isNewCustomer ? 'text-amber-600' : 'text-teal-700'}`} />
-              <h2 className="text-base font-semibold text-slate-900">{isNewCustomer ? 'New customer' : 'Returning customer'}</h2>
+              <h2 className="flex-1 text-base font-semibold text-slate-900">{isNewCustomer ? 'New customer' : 'Returning customer'}</h2>
               {isNewCustomer && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Please fill in the details below</span>}
+              <button type="button" onClick={handleBackToPhone} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><ArrowLeft className="h-3.5 w-3.5" />Back to Phone Number</button>
             </div>
 
             <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
