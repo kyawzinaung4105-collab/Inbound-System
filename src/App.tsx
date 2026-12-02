@@ -9,6 +9,7 @@ import CallReport from '@/components/CallReport';
 import OptionManagement from '@/components/OptionManagement';
 import CustomerImport from '@/components/CustomerImport';
 import CustomerExport from '@/components/CustomerExport';
+import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
@@ -114,10 +115,6 @@ const inputCls =
 const selectCls =
   'w-full appearance-none rounded-lg border border-slate-300 bg-white px-4 py-3 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
 
-function normalizePhone(value: string) {
-  return value.replace(/\D/g, '');
-}
-
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -173,6 +170,7 @@ export default function App() {
 function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSignOut }: { role: AppRole; userId: string; userEmail: string; userName: string; initialError: string | null; onSignOut: () => Promise<{ error: unknown }> }) {
   const [initialDraft] = useState(() => readCallDraft(userId));
   const [phone, setPhone] = useState(initialDraft.phone);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [lookupState, setLookupState] = useState<LookupState>(initialDraft.lookupState);
   const [customerId, setCustomerId] = useState<string | null>(initialDraft.customerId);
   const [details, setDetails] = useState(initialDraft.details);
@@ -236,8 +234,15 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   }, [initialDraft.scrollY]);
 
   async function handleLookup() {
-    const digits = normalizePhone(phone);
-    if (!digits) return;
+    const digits = normalizeMyanmarPhone(phone);
+    const validationError = getMyanmarPhoneError(phone);
+    if (validationError) {
+      setPhoneError(validationError);
+      setLookupState('idle');
+      return;
+    }
+    setPhoneError(null);
+    setPhone(digits);
     setSavedMsg(false);
     setSaveError(null);
     const { data, error } = await supabase.from('customers').select('*').eq('phone', digits).maybeSingle();
@@ -267,6 +272,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
 
   function handleBackToPhone() {
     setLookupState('idle');
+    setPhoneError(null);
     setCustomerId(null);
     setDetails({ ...emptyCustomer });
     setCallType('');
@@ -277,6 +283,13 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
   async function handleSave() {
+    const normalizedPhone = normalizeMyanmarPhone(phone);
+    const phoneValidationError = getMyanmarPhoneError(phone);
+    if (phoneValidationError) {
+      setPhoneError(phoneValidationError);
+      setSaveError(null);
+      return;
+    }
     if (!callType || !callReason) {
       setSaveError('Please choose Call Type and Call Reason.');
       return;
@@ -298,7 +311,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     } else {
       const { data, error } = await supabase
         .from('customers')
-        .upsert({ phone: normalizePhone(phone), ...details, updated_at: new Date().toISOString() }, { onConflict: 'phone' })
+        .upsert({ phone: normalizedPhone, ...details, updated_at: new Date().toISOString() }, { onConflict: 'phone' })
         .select()
         .single();
       if (error || !data) {
@@ -432,9 +445,10 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           <h2 className="text-base font-semibold text-slate-900">Customer Phone Number</h2>
           <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number. If they called before, their details appear automatically.</p>
           <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void handleLookup(); }}>
-            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Enter phone number" inputMode="tel" />
+            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(null); }} placeholder="Enter Myanmar mobile number" inputMode="tel" />
             <button type="submit" className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98]">Search</button>
           </form>
+          {phoneError && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{phoneError}</p>}
         </section>
 
         {lookupState !== 'idle' && (

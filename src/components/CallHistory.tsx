@@ -9,6 +9,7 @@ import {
   type DateFilterState,
 } from '@/lib/dateRange';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
+import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
 
 interface EditValues {
   created_at: string;
@@ -140,15 +141,16 @@ export default function CallHistory({
     if (!editing) return;
     setSaving(true);
     setMessage(null);
-    const phone = editValues.phone.replace(/\D/g, '');
+    const phone = normalizeMyanmarPhone(editValues.phone);
     const createdAt = new Date(`${editValues.created_at}:00+06:30`);
     if (!editValues.created_at || Number.isNaN(createdAt.getTime())) {
       setMessage('Please enter a valid date and time.');
       setSaving(false);
       return;
     }
-    if (phone.length < 7) {
-      setMessage('Customer phone number must contain at least 7 digits.');
+    const phoneError = getMyanmarPhoneError(editValues.phone);
+    if (phoneError) {
+      setMessage(phoneError);
       setSaving(false);
       return;
     }
@@ -163,7 +165,7 @@ export default function CallHistory({
       branch_name: editValues.branch_name.trim() || null,
       updated_at: new Date().toISOString(),
     };
-    const originalPhone = getCustomer(editing)?.phone.replace(/\D/g, '') ?? '';
+    const originalPhone = normalizeMyanmarPhone(getCustomer(editing)?.phone ?? '');
     let customerId = editing.customer_id;
     let createdNewCustomer = false;
     if (phone !== originalPhone) {
