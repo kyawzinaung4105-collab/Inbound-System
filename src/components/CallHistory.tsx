@@ -11,6 +11,7 @@ import {
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 
 interface EditValues {
+  created_at: string;
   phone: string;
   customer_name: string;
   client_id: string;
@@ -37,6 +38,16 @@ const initialFilter: DateFilterState = {
 
 function getCustomer(record: CallLogRow) {
   return Array.isArray(record.customers) ? record.customers[0] ?? null : record.customers;
+}
+
+function toMyanmarDateTimeInput(value: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
 }
 
 function displayTimestamp(value: string) {
@@ -66,6 +77,7 @@ export default function CallHistory({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<CallLogRow | null>(null);
   const [editValues, setEditValues] = useState<EditValues>({
+    created_at: '',
     phone: '',
     customer_name: '',
     client_id: '',
@@ -107,6 +119,7 @@ export default function CallHistory({
     setEditing(record);
     const customer = getCustomer(record);
     setEditValues({
+      created_at: toMyanmarDateTimeInput(record.created_at),
       phone: customer?.phone ?? '',
       customer_name: customer?.customer_name ?? '',
       client_id: customer?.client_id ?? '',
@@ -128,6 +141,12 @@ export default function CallHistory({
     setSaving(true);
     setMessage(null);
     const phone = editValues.phone.replace(/\D/g, '');
+    const createdAt = new Date(`${editValues.created_at}:00+06:30`);
+    if (!editValues.created_at || Number.isNaN(createdAt.getTime())) {
+      setMessage('Please enter a valid date and time.');
+      setSaving(false);
+      return;
+    }
     if (phone.length < 7) {
       setMessage('Customer phone number must contain at least 7 digits.');
       setSaving(false);
@@ -156,6 +175,7 @@ export default function CallHistory({
     const { error: updateError } = await supabase
       .from('call_logs')
       .update({
+        created_at: createdAt.toISOString(),
         call_type: editValues.call_type,
         call_reason: editValues.call_reason,
         customer_type: editValues.customer_type,
@@ -219,6 +239,10 @@ export default function CallHistory({
             </button>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls}>Date / Time</label>
+              <input required type="datetime-local" className={inputCls} value={editValues.created_at} onChange={(event) => setEditValues((current) => ({ ...current, created_at: event.target.value }))} />
+            </div>
             <div>
               <label className={labelCls}>Customer Phone</label>
               <input required className={inputCls} value={editValues.phone} onChange={(event) => setEditValues((current) => ({ ...current, phone: event.target.value }))} />
