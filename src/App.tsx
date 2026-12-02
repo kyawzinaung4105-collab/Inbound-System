@@ -111,9 +111,9 @@ function clearCallDraft(userId: string) {
 
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
 const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
+  'w-full rounded-lg border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
 const selectCls =
-  'w-full appearance-none rounded-lg border border-slate-300 bg-white px-4 py-3 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
+  'w-full appearance-none rounded-lg border border-slate-300 bg-white px-4 py-3.5 pr-10 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -362,7 +362,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="bg-teal-800 text-white shadow-lg">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-6 sm:px-8">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 ring-1 ring-teal-600">
             <PhoneCall className="h-6 w-6" />
           </div>
@@ -407,7 +407,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         {(initialError || optionsError) && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <p className="font-semibold">Some system functions are unavailable.</p>
@@ -441,7 +441,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             Call record saved successfully.
           </div>
         )}
-        <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+        <section className="rounded-2xl bg-white p-7 shadow-sm ring-1 ring-slate-200 sm:p-9">
           <h2 className="text-base font-semibold text-slate-900">Customer Phone Number</h2>
           <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number. If they called before, their details appear automatically.</p>
           <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void handleLookup(); }}>

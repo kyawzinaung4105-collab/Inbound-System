@@ -15,7 +15,7 @@ interface CustomerFormProps {
 
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
 const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition disabled:bg-slate-50 disabled:text-slate-500';
+  'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition disabled:bg-slate-50 disabled:text-slate-500';
 
 export default function CustomerForm({ mode, values, onChange }: CustomerFormProps) {
   return (

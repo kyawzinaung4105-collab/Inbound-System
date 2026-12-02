@@ -22,7 +22,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="bg-teal-800 text-white shadow-lg">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-6 sm:px-8">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 ring-1 ring-teal-600">
             <PhoneCall className="h-6 w-6" />
           </div>
