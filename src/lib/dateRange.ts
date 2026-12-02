@@ -1,4 +1,4 @@
-export type DateFilterMode = 'today' | 'lastMonth' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
+export type DateFilterMode = 'today' | 'all' | 'lastMonth' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
 
 export interface DateFilterState {
   mode: DateFilterMode;
@@ -50,6 +50,10 @@ export function getDateRange(filter: DateFilterState): IsoDateRange {
       startDate = today;
       endDateExclusive = shiftDays(today, 1);
       break;
+    case 'all':
+      startDate = '1970-01-01';
+      endDateExclusive = shiftDays(today, 1);
+      break;
     case 'lastMonth':
       startDate = shiftMonths(today, -1);
       endDateExclusive = shiftMonths(today, 0);
@@ -88,6 +92,8 @@ export function describeDateFilter(filter: DateFilterState): string {
   switch (filter.mode) {
     case 'today':
       return `Today: ${todayInYangon()}`;
+    case 'all':
+      return 'All records';
     case 'lastMonth':
       return 'Last month';
     case 'date':

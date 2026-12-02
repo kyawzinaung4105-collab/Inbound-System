@@ -152,6 +152,7 @@ export default function CallHistory({
         onSearch={() => void loadHistory(filter)}
         loading={loading}
         searchLabel="Search History"
+        showAll
       />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
