@@ -11,6 +11,13 @@ import {
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 
 interface EditValues {
+  phone: string;
+  customer_name: string;
+  client_id: string;
+  nrc_no: string;
+  detail_address: string;
+  village: string;
+  branch_name: string;
   call_type: string;
   call_reason: string;
   customer_type: 'Old' | 'New';
@@ -59,6 +66,13 @@ export default function CallHistory({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<CallLogRow | null>(null);
   const [editValues, setEditValues] = useState<EditValues>({
+    phone: '',
+    customer_name: '',
+    client_id: '',
+    nrc_no: '',
+    detail_address: '',
+    village: '',
+    branch_name: '',
     call_type: '',
     call_reason: '',
     customer_type: 'New',
@@ -91,7 +105,15 @@ export default function CallHistory({
   function startEditing(record: CallLogRow) {
     setMessage(null);
     setEditing(record);
+    const customer = getCustomer(record);
     setEditValues({
+      phone: customer?.phone ?? '',
+      customer_name: customer?.customer_name ?? '',
+      client_id: customer?.client_id ?? '',
+      nrc_no: customer?.nrc_no ?? '',
+      detail_address: customer?.detail_address ?? '',
+      village: customer?.village ?? '',
+      branch_name: customer?.branch_name ?? '',
       call_type: record.call_type,
       call_reason: record.call_reason,
       customer_type: record.customer_type === 'Old' ? 'Old' : 'New',
@@ -105,6 +127,32 @@ export default function CallHistory({
     if (!editing) return;
     setSaving(true);
     setMessage(null);
+    const phone = editValues.phone.replace(/\D/g, '');
+    if (phone.length < 7) {
+      setMessage('Customer phone number must contain at least 7 digits.');
+      setSaving(false);
+      return;
+    }
+
+    const { error: customerError } = await supabase
+      .from('customers')
+      .update({
+        phone,
+        customer_name: editValues.customer_name.trim() || null,
+        client_id: editValues.client_id.trim() || null,
+        nrc_no: editValues.nrc_no.trim() || null,
+        detail_address: editValues.detail_address.trim() || null,
+        village: editValues.village.trim() || null,
+        branch_name: editValues.branch_name.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', editing.customer_id);
+    if (customerError) {
+      setSaving(false);
+      setMessage(`Could not update customer information. ${customerError.message}`);
+      return;
+    }
+
     const { error: updateError } = await supabase
       .from('call_logs')
       .update({
@@ -112,13 +160,12 @@ export default function CallHistory({
         call_reason: editValues.call_reason,
         customer_type: editValues.customer_type,
         remark: editValues.remark.trim() || null,
-        creator_name: editValues.creator_name.trim() || null,
       })
       .eq('id', editing.id);
     setSaving(false);
 
     if (updateError) {
-      setMessage('Could not update this record. Check the Supabase migration and permissions.');
+      setMessage('Customer information was updated, but the call record could not be updated.');
       return;
     }
 
@@ -173,6 +220,34 @@ export default function CallHistory({
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
+              <label className={labelCls}>Customer Phone</label>
+              <input required className={inputCls} value={editValues.phone} onChange={(event) => setEditValues((current) => ({ ...current, phone: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>Customer Name</label>
+              <input className={inputCls} value={editValues.customer_name} onChange={(event) => setEditValues((current) => ({ ...current, customer_name: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>Client</label>
+              <input className={inputCls} value={editValues.client_id} onChange={(event) => setEditValues((current) => ({ ...current, client_id: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>NRC</label>
+              <input className={inputCls} value={editValues.nrc_no} onChange={(event) => setEditValues((current) => ({ ...current, nrc_no: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>Address</label>
+              <input className={inputCls} value={editValues.detail_address} onChange={(event) => setEditValues((current) => ({ ...current, detail_address: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>Village</label>
+              <input className={inputCls} value={editValues.village} onChange={(event) => setEditValues((current) => ({ ...current, village: event.target.value }))} />
+            </div>
+            <div>
+              <label className={labelCls}>Branch Name</label>
+              <input className={inputCls} value={editValues.branch_name} onChange={(event) => setEditValues((current) => ({ ...current, branch_name: event.target.value }))} />
+            </div>
+            <div>
               <label className={labelCls}>Call Type</label>
               <select required className={selectCls} value={editValues.call_type} onChange={(event) => setEditValues((current) => ({ ...current, call_type: event.target.value }))}>
                 {!callTypes.some((option) => option.label === editValues.call_type) && <option value={editValues.call_type}>{editValues.call_type}</option>}
@@ -195,7 +270,8 @@ export default function CallHistory({
             </div>
             <div>
               <label className={labelCls}>Creator Name</label>
-              <input className={inputCls} value={editValues.creator_name} onChange={(event) => setEditValues((current) => ({ ...current, creator_name: event.target.value }))} />
+              <input readOnly aria-readonly="true" className={inputCls + ' cursor-not-allowed bg-slate-100 text-slate-500'} value={editValues.creator_name} />
+              <p className="mt-1 text-xs text-slate-500">Creator Name cannot be changed.</p>
             </div>
             <div className="sm:col-span-2">
               <label className={labelCls}>Remark</label>
