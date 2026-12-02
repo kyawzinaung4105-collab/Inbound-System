@@ -153,28 +153,49 @@ export default function CallHistory({
       return;
     }
 
-    const { error: customerError } = await supabase
-      .from('customers')
-      .update({
-        phone,
-        customer_name: editValues.customer_name.trim() || null,
-        client_id: editValues.client_id.trim() || null,
-        nrc_no: editValues.nrc_no.trim() || null,
-        detail_address: editValues.detail_address.trim() || null,
-        village: editValues.village.trim() || null,
-        branch_name: editValues.branch_name.trim() || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', editing.customer_id);
-    if (customerError) {
-      setSaving(false);
-      setMessage(`Could not update customer information. ${customerError.message}`);
-      return;
+    const customerValues = {
+      phone,
+      customer_name: editValues.customer_name.trim() || null,
+      client_id: editValues.client_id.trim() || null,
+      nrc_no: editValues.nrc_no.trim() || null,
+      detail_address: editValues.detail_address.trim() || null,
+      village: editValues.village.trim() || null,
+      branch_name: editValues.branch_name.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+    const originalPhone = getCustomer(editing)?.phone.replace(/\D/g, '') ?? '';
+    let customerId = editing.customer_id;
+    let createdNewCustomer = false;
+    if (phone !== originalPhone) {
+      const { data: newCustomer, error: insertError } = await supabase
+        .from('customers')
+        .insert(customerValues)
+        .select('id')
+        .single();
+      if (insertError || !newCustomer) {
+        setSaving(false);
+        setMessage(insertError?.code === '23505'
+          ? 'This new phone number already exists in the customer database. Use that customer record or enter another phone number.'
+          : `Could not create the new customer record. ${insertError?.message ?? 'Unknown error.'}`);
+        return;
+      }
+      customerId = newCustomer.id;
+      createdNewCustomer = true;
+    } else {
+      const { error: customerError } = await supabase
+        .from('customers')
+        .update(customerValues)
+        .eq('id', editing.customer_id);
+      if (customerError) {
+        setSaving(false);
+        setMessage(`Could not update customer information. ${customerError.message}`);
+        return;
+      }
     }
-
     const { error: updateError } = await supabase
       .from('call_logs')
       .update({
+        customer_id: customerId,
         created_at: createdAt.toISOString(),
         call_type: editValues.call_type,
         call_reason: editValues.call_reason,
@@ -190,7 +211,9 @@ export default function CallHistory({
     }
 
     setEditing(null);
-    setMessage('Record updated.');
+    setMessage(createdNewCustomer
+      ? 'Record updated with a new customer phone. The original customer record was kept unchanged.'
+      : 'Record updated.');
     await loadHistory(filter);
   }
 
