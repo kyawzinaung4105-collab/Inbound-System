@@ -33,9 +33,13 @@ function displayTimestamp(value: string) {
 export default function CallReport({ onBack }: { onBack: () => void }) {
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [records, setRecords] = useState<CallLogRow[]>([]);
+  const [searchedFilterKey, setSearchedFilterKey] = useState(() => JSON.stringify(initialFilter));
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const filterKey = JSON.stringify(filter);
+  const canDeleteCurrentSearch = searchedFilterKey === filterKey;
 
   const loadReport = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
@@ -52,6 +56,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     }
 
     setRecords(data);
+    setSearchedFilterKey(JSON.stringify(activeFilter));
     setMessage(`${data.length} call record${data.length === 1 ? '' : 's'} found for ${describeDateFilter(activeFilter)}.`);
   }, []);
 
@@ -61,9 +66,14 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
 
   async function deleteReportData() {
     if (!records.length || deleting) return;
+    if (!canDeleteCurrentSearch) {
+      setMessage('Please click Search Report again after changing the date filter before deleting data.');
+      return;
+    }
     const range = getDateRange(filter);
+    const deletedCount = records.length;
     const confirmed = window.confirm(
-      `Delete ${records.length} call report record${records.length === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
+      `Delete ${deletedCount} call report record${deletedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
     );
     if (!confirmed) return;
 
@@ -81,7 +91,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     }
     await loadReport(filter);
     setDeleting(false);
-    setMessage(`${records.length} call report record${records.length === 1 ? '' : 's'} deleted. Customer Database records were kept.`);
+    setMessage(`${deletedCount} call report record${deletedCount === 1 ? '' : 's'} deleted. Customer Database records were kept.`);
   }
 
   function exportReport() {
@@ -149,13 +159,17 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
           <button
             type="button"
             onClick={() => void deleteReportData()}
-            disabled={loading || deleting || records.length === 0}
+            disabled={loading || deleting || records.length === 0 || !canDeleteCurrentSearch}
             className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" /> {deleting ? 'Deleting...' : 'Delete Report Data'}
           </button>
         </div>
       </div>
+
+      {!canDeleteCurrentSearch && records.length > 0 && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Date filter changed. Search again to refresh the report before deleting.</p>
+      )}
 
       {loading ? (
         <p className="py-8 text-center text-sm text-slate-500">Loading report...</p>
