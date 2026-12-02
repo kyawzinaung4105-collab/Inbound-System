@@ -6,6 +6,7 @@ import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
 import CallHistory from '@/components/CallHistory';
 import CallReport from '@/components/CallReport';
+import OptionManagement from '@/components/OptionManagement';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
@@ -18,7 +19,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users' | 'history' | 'report';
+type CallView = 'calls' | 'users' | 'history' | 'report' | 'options';
 
 interface CallDraft {
   phone: string;
@@ -79,7 +80,7 @@ function readCallDraft(userId: string): CallDraft {
       callReason: asText(parsed.callReason),
       customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' ? parsed.view : 'calls',
+      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -273,9 +274,9 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
     } else {
       const { data, error } = await supabase
         .from('customers')
-        .insert({ phone: normalizePhone(phone), ...details })
+        .upsert({ phone: normalizePhone(phone), ...details, updated_at: new Date().toISOString() }, { onConflict: 'phone' })
         .select()
-        .maybeSingle();
+        .single();
       if (error || !data) {
         setSaving(false);
         setSaveError('Could not save customer details.');
@@ -329,6 +330,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
           <nav aria-label="Application menu" className="flex items-center gap-2 rounded-lg bg-teal-900/30 p-1">
             <button type="button" onClick={() => setView('history')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">History</button>
             {canReport && <button type="button" onClick={() => setView('report')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><FileSpreadsheet className="h-4 w-4" />Report</button>}
+            {canReport && <button type="button" onClick={() => setView('options')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20">Dropdowns</button>}
             {role === 'admin' && <button type="button" onClick={() => setView('users')} className="flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"><ShieldCheck className="h-4 w-4" />Users</button>}
             <button
               type="button"
@@ -346,6 +348,8 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
+        ) : view === 'options' && canReport ? (
+          <OptionManagement onBack={() => { void loadOptions(); setView('calls'); }} />
         ) : view === 'history' ? (
           <CallHistory
             onBack={() => setView('calls')}
