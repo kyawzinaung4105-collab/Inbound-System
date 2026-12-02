@@ -7,6 +7,7 @@ import UserManagement from '@/components/UserManagement';
 import CallHistory from '@/components/CallHistory';
 import CallReport from '@/components/CallReport';
 import OptionManagement from '@/components/OptionManagement';
+import CustomerImport from '@/components/CustomerImport';
 import type { Session } from '@supabase/supabase-js';
 
 const emptyCustomer = {
@@ -19,7 +20,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users' | 'history' | 'report' | 'options';
+type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'import';
 
 interface CallDraft {
   phone: string;
@@ -80,7 +81,7 @@ function readCallDraft(userId: string): CallDraft {
       callReason: asText(parsed.callReason),
       customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' ? parsed.view : 'calls',
+      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'import' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -349,6 +350,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
                   <div className="absolute right-0 top-12 z-20 w-72 rounded-2xl bg-white p-2 text-slate-700 shadow-xl ring-1 ring-slate-200">
                     <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">System Settings</p>
                     {canReport && <button type="button" onClick={() => navigate('options')} className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage call types and reasons</span></span></button>}
+                    {canReport && <button type="button" onClick={() => navigate('import')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="mt-0.5 block text-xs text-slate-500">Upload customer data from Excel</span></span></button>}
                     {role === 'admin' && <button type="button" onClick={() => navigate('users')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage accounts and access roles</span></span></button>}
                   </div>
                 )}
@@ -360,7 +362,7 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
                 {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
-                {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="block text-xs font-normal text-slate-500">Manage call types and reasons</span></span></button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="block text-xs font-normal text-slate-500">Manage accounts and access roles</span></span></button>}</div>}
+                {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="block text-xs font-normal text-slate-500">Manage call types and reasons</span></span></button><button type="button" onClick={() => navigate('import')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="block text-xs font-normal text-slate-500">Upload customer data from Excel</span></span></button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="block text-xs font-normal text-slate-500">Manage accounts and access roles</span></span></button>}</div>}
                 <button type="button" onClick={() => void onSignOut()} className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-slate-100 px-4 py-3 pt-4 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-4 w-4" />Logout</button>
               </div>
             )}
@@ -371,6 +373,8 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
+        ) : view === 'import' && canReport ? (
+          <CustomerImport onBack={() => setView('calls')} />
         ) : view === 'options' && canReport ? (
           <OptionManagement onBack={() => { void loadOptions(); setView('calls'); }} />
         ) : view === 'history' ? (
