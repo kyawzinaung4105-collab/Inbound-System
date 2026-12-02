@@ -71,26 +71,24 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       return;
     }
     const range = getDateRange(filter);
-    const deletedCount = records.length;
+    const matchedCount = records.length;
     const confirmed = window.confirm(
-      `Delete ${deletedCount} call report record${deletedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
+      `Delete ${matchedCount} call report record${matchedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
     );
     if (!confirmed) return;
 
     setDeleting(true);
     setMessage(null);
-    const { data: deletedRecords, error } = await supabase
-      .from('call_logs')
-      .delete()
-      .gte('created_at', range.start)
-      .lt('created_at', range.end)
-      .select('id');
+    const { data: deletedCount, error } = await supabase.rpc('delete_call_logs_in_range', {
+      range_start: range.start,
+      range_end: range.end,
+    });
     if (error) {
       setDeleting(false);
       setMessage(`Could not delete call report data. ${error.message}`);
       return;
     }
-    if (!deletedRecords?.length) {
+    if (!deletedCount) {
       setDeleting(false);
       setMessage('No call report records were deleted. Check that your account is Admin or Supervisor and that the latest Supabase permissions are applied.');
       return;

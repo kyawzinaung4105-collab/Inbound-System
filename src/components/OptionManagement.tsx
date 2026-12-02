@@ -55,12 +55,12 @@ export default function OptionManagement({ onBack }: { onBack: () => void }) {
     if (!window.confirm(`Delete “${option.label}” from ${categoryLabels[option.category as OptionCategory]}?`)) return;
     setMessage(null);
     setError(null);
-    const { data: deletedOptions, error: deleteError } = await supabase.from('call_options').delete().eq('id', option.id).select('id');
+    const { data: deletedCount, error: deleteError } = await supabase.rpc('delete_call_option', { option_id: option.id });
     if (deleteError) {
       setError(`Could not delete the dropdown option. ${deleteError.message}`);
       return;
     }
-    if (!deletedOptions?.length) {
+    if (deletedCount !== 1) {
       setError('The dropdown option was not deleted. Check that your account is Admin or Supervisor and that the latest Supabase permissions are applied.');
       return;
     }
