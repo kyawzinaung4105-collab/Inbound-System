@@ -157,6 +157,7 @@ export default function App() {
       role={role}
       userId={session.user.id}
       userEmail={session.user.email ?? ''}
+      userName={String(session.user.user_metadata?.full_name ?? session.user.user_metadata?.name ?? session.user.email ?? 'User')}
       onSignOut={async () => {
         clearCallDraft(session.user.id);
         return supabase.auth.signOut();
@@ -165,7 +166,7 @@ export default function App() {
   );
 }
 
-function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole; userId: string; userEmail: string; onSignOut: () => Promise<{ error: unknown }> }) {
+function CallLoggingApp({ role, userId, userEmail, userName, onSignOut }: { role: AppRole; userId: string; userEmail: string; userName: string; onSignOut: () => Promise<{ error: unknown }> }) {
   const [initialDraft] = useState(() => readCallDraft(userId));
   const [phone, setPhone] = useState(initialDraft.phone);
   const [lookupState, setLookupState] = useState<LookupState>(initialDraft.lookupState);
@@ -355,10 +356,12 @@ function CallLoggingApp({ role, userId, userEmail, onSignOut }: { role: AppRole;
                   </div>
                 )}
               </div>
+              <div className="flex max-w-40 items-center gap-1.5 px-2 text-xs font-medium text-teal-100" title={userName}><UserCircle2 className="h-4 w-4 shrink-0" /><span className="truncate">{userName}</span></div>
               <button type="button" onClick={() => void onSignOut()} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15" title="Logout"><LogOut className="h-4 w-4" />Logout</button>
             </div>
             {mobileMenuOpen && (
               <div className="absolute right-0 top-12 z-20 w-64 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-slate-200 sm:hidden">
+                <div className="mb-1 flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900"><UserCircle2 className="h-4 w-4" /><span className="truncate">{userName}</span></div>
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
                 {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
