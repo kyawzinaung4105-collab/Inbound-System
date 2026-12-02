@@ -1,4 +1,4 @@
-export type DateFilterMode = 'today' | 'latest' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
+export type DateFilterMode = 'today' | 'lastMonth' | 'date' | 'last7' | 'lastDays' | 'lastMonths';
 
 export interface DateFilterState {
   mode: DateFilterMode;
@@ -25,47 +25,34 @@ export function todayInYangon(): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export function yangonDateFromTimestamp(timestamp: string | null | undefined): string | null {
-  if (!timestamp) return null;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(timestamp));
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 function shiftDays(dateKey: string, amount: number): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + amount));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
-function shiftMonthsClamped(dateKey: string, amount: number): string {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  const targetMonth = new Date(Date.UTC(year, month - 1 + amount, 1));
-  const targetYear = targetMonth.getUTCFullYear();
-  const targetMonthNumber = targetMonth.getUTCMonth();
-  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonthNumber + 1, 0)).getUTCDate();
-  const targetDay = Math.min(day, lastDayOfTargetMonth);
-  return `${targetYear}-${String(targetMonthNumber + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+function shiftMonths(dateKey: string, amount: number): string {
+  const [year, month] = dateKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + amount, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`;
 }
 
 function dayStartIso(dateKey: string): string {
   return new Date(`${dateKey}T00:00:00+06:30`).toISOString();
 }
 
-export function getDateRange(filter: DateFilterState, latestDate?: string | null): IsoDateRange {
+export function getDateRange(filter: DateFilterState): IsoDateRange {
   const today = todayInYangon();
   let startDate: string;
   let endDateExclusive: string;
-
   switch (filter.mode) {
     case 'today':
       startDate = today;
       endDateExclusive = shiftDays(today, 1);
+      break;
+    case 'lastMonth':
+      startDate = shiftMonths(today, -1);
+      endDateExclusive = shiftMonths(today, 0);
       break;
     case 'date':
       startDate = filter.date || today;
@@ -77,23 +64,18 @@ export function getDateRange(filter: DateFilterState, latestDate?: string | null
       break;
     case 'lastDays': {
       const count = Math.max(1, Math.floor(filter.dayCount) || 1);
-      startDate = shiftDays(today, -(count - 1));
-      endDateExclusive = shiftDays(today, 1);
+      // For one day, show yesterday. For 2+ days, include today and the preceding days.
+      startDate = count === 1 ? shiftDays(today, -1) : shiftDays(today, -(count - 1));
+      endDateExclusive = count === 1 ? today : shiftDays(today, 1);
       break;
     }
     case 'lastMonths': {
       const count = Math.max(1, Math.floor(filter.monthCount) || 1);
-      startDate = shiftMonthsClamped(today, -count);
-      endDateExclusive = shiftDays(today, 1);
+      startDate = shiftMonths(today, -(count - 1));
+      endDateExclusive = shiftMonths(today, 1);
       break;
     }
-    case 'latest':
-    default:
-      startDate = latestDate || today;
-      endDateExclusive = shiftDays(startDate, 1);
-      break;
   }
-
   return {
     start: dayStartIso(startDate),
     end: dayStartIso(endDateExclusive),
@@ -102,20 +84,12 @@ export function getDateRange(filter: DateFilterState, latestDate?: string | null
   };
 }
 
-export function formatYangonDate(dateKey: string): string {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Yangon',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
-}
-
-export function describeDateFilter(filter: DateFilterState, latestDate?: string | null): string {
+export function describeDateFilter(filter: DateFilterState): string {
   switch (filter.mode) {
     case 'today':
       return `Today: ${todayInYangon()}`;
+    case 'lastMonth':
+      return 'Last month';
     case 'date':
       return `Date: ${filter.date || todayInYangon()}`;
     case 'last7':
@@ -124,8 +98,5 @@ export function describeDateFilter(filter: DateFilterState, latestDate?: string 
       return `Last ${Math.max(1, filter.dayCount)} days`;
     case 'lastMonths':
       return `Last ${Math.max(1, filter.monthCount)} months`;
-    case 'latest':
-    default:
-      return latestDate ? `Latest day: ${latestDate}` : 'Latest day';
   }
 }

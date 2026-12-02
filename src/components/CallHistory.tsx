@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, X } from 'lucide-react';
 import DateRangeFilters from '@/components/DateRangeFilters';
-import { fetchCallLogsInRange, getLatestCallTimestamp, type CallLogRow } from '@/lib/callLogs';
+import { fetchCallLogsInRange, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
-  formatYangonDate,
   getDateRange,
   todayInYangon,
-  yangonDateFromTimestamp,
   type DateFilterState,
 } from '@/lib/dateRange';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
@@ -57,7 +55,6 @@ export default function CallHistory({
 }) {
   const [records, setRecords] = useState<CallLogRow[]>([]);
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
-  const [latestDate, setLatestDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<CallLogRow | null>(null);
@@ -75,25 +72,8 @@ export default function CallHistory({
     setLoading(true);
     setError(null);
 
-    let mostRecentDate: string | null = null;
     const ownerId = role === 'user' ? userId : undefined;
-    if (activeFilter.mode === 'latest') {
-      const { data: latestRecord, error: latestError } = await getLatestCallTimestamp(ownerId);
-      if (latestError) {
-        setError('Could not load history. Apply the latest Supabase migrations and check database permissions.');
-        setRecords([]);
-        setLoading(false);
-        return;
-      }
-      mostRecentDate = yangonDateFromTimestamp(latestRecord?.created_at);
-      setLatestDate(mostRecentDate);
-      if (mostRecentDate) {
-        const latestDay = mostRecentDate;
-        setFilter((current) => ({ ...current, date: latestDay }));
-      }
-    }
-
-    const range = getDateRange(activeFilter, mostRecentDate);
+    const range = getDateRange(activeFilter);
     const { data, error: queryError } = await fetchCallLogsInRange(range.start, range.end, ownerId);
     if (queryError || !data) {
       setError('Could not load history. Apply the latest Supabase migrations and check database permissions.');
@@ -172,11 +152,10 @@ export default function CallHistory({
         onSearch={() => void loadHistory(filter)}
         loading={loading}
         searchLabel="Search History"
-        latestDate={latestDate}
       />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>{filter.mode === 'latest' && latestDate ? `Showing ${formatYangonDate(latestDate)}` : describeDateFilter(filter, latestDate)}</span>
+        <span>{describeDateFilter(filter)}</span>
         <span>{records.length} record{records.length === 1 ? '' : 's'}</span>
       </div>
 

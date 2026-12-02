@@ -10,14 +10,12 @@ export default function DateRangeFilters({
   onSearch,
   loading,
   searchLabel,
-  latestDate,
 }: {
   filter: DateFilterState;
   onChange: (next: DateFilterState) => void;
   onSearch: () => void;
   loading: boolean;
   searchLabel: string;
-  latestDate: string | null;
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
@@ -31,7 +29,7 @@ export default function DateRangeFilters({
             onChange={(event) => onChange({ ...filter, mode: event.target.value as DateFilterState['mode'] })}
           >
             <option value="today">Today</option>
-            <option value="latest">Latest day</option>
+            <option value="lastMonth">Last Month</option>
             <option value="date">Specific date</option>
             <option value="last7">Last 7 days</option>
             <option value="lastDays">Last X days</option>
@@ -92,15 +90,11 @@ export default function DateRangeFilters({
         </button>
       </div>
 
-      {filter.mode === 'latest' && (
-        <p className="mt-3 text-xs text-slate-500">
-          {latestDate ? `Showing the most recent date with records: ${latestDate}.` : 'The most recent date with records is selected automatically.'}
-        </p>
-      )}
       {filter.mode === 'today' && <p className="mt-3 text-xs text-slate-500">Showing only records created today in Myanmar time. If nobody has entered a call today, the result will be blank.</p>}
+      {filter.mode === 'lastMonth' && <p className="mt-3 text-xs text-slate-500">Shows the complete previous calendar month.</p>}
       {filter.mode === 'last7' && <p className="mt-3 text-xs text-slate-500">Includes today and the previous six calendar days in Myanmar time.</p>}
-      {filter.mode === 'lastDays' && <p className="mt-3 text-xs text-slate-500">Includes today and the previous {Math.max(0, filter.dayCount - 1)} calendar days in Myanmar time.</p>}
-      {filter.mode === 'lastMonths' && <p className="mt-3 text-xs text-slate-500">Searches from the same date {Math.max(1, filter.monthCount)} months ago through today in Myanmar time.</p>}
+      {filter.mode === 'lastDays' && <p className="mt-3 text-xs text-slate-500">1 means yesterday; 2 or more includes today and the preceding days.</p>}
+      {filter.mode === 'lastMonths' && <p className="mt-3 text-xs text-slate-500">Includes the current month and the preceding {Math.max(0, filter.monthCount - 1)} calendar month{filter.monthCount === 2 ? '' : 's'}.</p>}
     </div>
   );
 }

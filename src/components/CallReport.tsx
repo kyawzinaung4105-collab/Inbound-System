@@ -2,18 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangeFilters from '@/components/DateRangeFilters';
-import { fetchCallLogsInRange, getLatestCallTimestamp, type CallLogRow } from '@/lib/callLogs';
+import { fetchCallLogsInRange, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
-  formatYangonDate,
   getDateRange,
   todayInYangon,
-  yangonDateFromTimestamp,
   type DateFilterState,
 } from '@/lib/dateRange';
 
 const initialFilter: DateFilterState = {
-  mode: 'latest',
+  mode: 'today',
   date: todayInYangon(),
   dayCount: 7,
   monthCount: 1,
@@ -34,7 +32,6 @@ function displayTimestamp(value: string) {
 export default function CallReport({ onBack }: { onBack: () => void }) {
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [records, setRecords] = useState<CallLogRow[]>([]);
-  const [latestDate, setLatestDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -42,25 +39,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     setLoading(true);
     setMessage(null);
 
-    let mostRecentDate: string | null = null;
-    if (activeFilter.mode === 'latest') {
-      const { data: latestRecord, error: latestError } = await getLatestCallTimestamp();
-      if (latestError) {
-        setRecords([]);
-        setLatestDate(null);
-        setMessage('Could not load the report. Apply the latest Supabase migrations and check database permissions.');
-        setLoading(false);
-        return;
-      }
-      mostRecentDate = yangonDateFromTimestamp(latestRecord?.created_at);
-      setLatestDate(mostRecentDate);
-      if (mostRecentDate) {
-        const latestDay = mostRecentDate;
-        setFilter((current) => ({ ...current, date: latestDay }));
-      }
-    }
-
-    const range = getDateRange(activeFilter, mostRecentDate);
+    const range = getDateRange(activeFilter);
     const { data, error } = await fetchCallLogsInRange(range.start, range.end);
     setLoading(false);
 
@@ -71,7 +50,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     }
 
     setRecords(data);
-    setMessage(`${data.length} call record${data.length === 1 ? '' : 's'} found for ${describeDateFilter(activeFilter, mostRecentDate)}.`);
+    setMessage(`${data.length} call record${data.length === 1 ? '' : 's'} found for ${describeDateFilter(activeFilter)}.`);
   }, []);
 
   useEffect(() => {
@@ -100,7 +79,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     sheet['!cols'] = headers.map((header) => ({ wch: Math.max(header.length + 2, 18) }));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Call Report');
-    const range = getDateRange(filter, latestDate);
+    const range = getDateRange(filter);
     XLSX.writeFile(workbook, `inbound-call-report-${range.startDate}-to-${range.endDateExclusive}.xlsx`);
   }
 
@@ -122,7 +101,6 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         onSearch={() => void loadReport(filter)}
         loading={loading}
         searchLabel="Search Report"
-        latestDate={latestDate}
       />
 
       {message && <p className="mt-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
@@ -131,7 +109,6 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
           <FileSpreadsheet className="h-4 w-4 text-teal-700" />
           {records.length} matching record{records.length === 1 ? '' : 's'}
-          {latestDate && filter.mode === 'latest' && <span className="font-normal text-slate-500">· {formatYangonDate(latestDate)}</span>}
         </div>
         <button
           type="button"
