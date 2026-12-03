@@ -2,6 +2,9 @@
 -- Customer rows remain de-duplicated by canonical phone; call logs retain the
 -- customer values that were true at the time of each call.
 
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS branch_name text;
+
 CREATE TABLE IF NOT EXISTS public.branches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
