@@ -120,9 +120,12 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800"><FileUp className="h-3.5 w-3.5" />Import Excel<input type="file" accept=".xlsx,.xls" className="hidden" disabled={saving} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importBranches(file); event.target.value = ''; }} /></label>
       </div>
       {loading ? <p className="mt-5 text-sm text-slate-500">Loading branches...</p> : (
-        <div className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200">
+        <div>
+          <div className="mt-5 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3"><span className="text-sm font-semibold text-teal-900">Total Branches</span><span className="rounded-full bg-teal-700 px-3 py-1 text-sm font-bold text-white">{branches.length}</span></div>
+          <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
           {branches.map((branch) => <div key={branch.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700"><span className="flex items-center gap-2"><Building2 className="h-4 w-4 text-teal-700" />{branch.name}</span><button type="button" onClick={() => void deleteBranch(branch)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>)}
           {!branches.length && <p className="px-4 py-4 text-sm text-slate-500">No Branch Names yet.</p>}
+          </div>
         </div>
       )}
     </section>
