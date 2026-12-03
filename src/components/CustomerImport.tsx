@@ -12,9 +12,10 @@ type CustomerRow = {
   detail_address: string;
   village: string;
   branch_name: string;
+  branch_type: string;
 };
 
-const fields: Array<keyof CustomerRow> = ['phone', 'customer_name', 'client_id', 'nrc_no', 'detail_address', 'village', 'branch_name'];
+const fields: Array<keyof CustomerRow> = ['phone', 'customer_name', 'client_id', 'nrc_no', 'detail_address', 'village', 'branch_name', 'branch_type'];
 const aliases: Record<keyof CustomerRow, string[]> = {
   phone: ['phone', 'phone no', 'phone number', 'customer ph no', 'cuastomer ph no', 'ph no', 'mobile', 'ဖုန်း', 'ဖုန်းနံပါတ်'],
   customer_name: ['customer name', 'name', 'customer', 'အမည်'],
@@ -23,13 +24,14 @@ const aliases: Record<keyof CustomerRow, string[]> = {
   detail_address: ['detail address', 'address', 'adress', 'လိပ်စာ'],
   village: ['village', 'ရပ်ကွက်', 'ကျေးရွာ'],
   branch_name: ['branch name', 'branch', 'ဘဏ်ခွဲ'],
+  branch_type: ['branch type', 'type', 'ဘဏ်ခွဲအမျိုးအစား'],
 };
 
-const emptyRow = (): CustomerRow => ({ phone: '', customer_name: '', client_id: '', nrc_no: '', detail_address: '', village: '', branch_name: '' });
+const emptyRow = (): CustomerRow => ({ phone: '', customer_name: '', client_id: '', nrc_no: '', detail_address: '', village: '', branch_name: '', branch_type: '' });
 const normalizeHeader = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
 const textValue = (value: unknown) => value === null || value === undefined ? '' : String(value).trim();
 function makeTemplate() {
-  const worksheet = XLSX.utils.json_to_sheet([{ 'Phone No': '979556238', 'Customer Name': 'Example Customer', 'Client ID': 'C-0001', 'NRC No': '', 'Detail Address': '', Village: '', 'Branch Name': '' }]);
+  const worksheet = XLSX.utils.json_to_sheet([{ 'Phone No': '979556238', 'Customer Name': 'Example Customer', 'Client ID': 'C-0001', 'NRC No': '', 'Detail Address': '', Village: '', 'Branch Name': '', 'Branch Type': '' }]);
   worksheet['!cols'] = fields.map(() => ({ wch: 22 }));
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Customers');

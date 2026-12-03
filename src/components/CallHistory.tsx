@@ -20,6 +20,7 @@ interface EditValues {
   detail_address: string;
   village: string;
   branch_name: string;
+  branch_type: string;
   call_type: string;
   call_reason: string;
   customer_type: 'Old' | 'New';
@@ -45,6 +46,7 @@ function getCustomer(record: CallLogRow) {
     phone: record.phone_snapshot ?? customer.phone,
     customer_name: record.customer_name_snapshot ?? customer.customer_name,
     branch_name: record.branch_name_snapshot ?? customer.branch_name,
+    branch_type: record.branch_type_snapshot ?? customer.branch_type,
   };
 }
 
@@ -93,6 +95,7 @@ export default function CallHistory({
     detail_address: '',
     village: '',
     branch_name: '',
+    branch_type: '',
     call_type: '',
     call_reason: '',
     customer_type: 'New',
@@ -135,6 +138,7 @@ export default function CallHistory({
       detail_address: customer?.detail_address ?? '',
       village: customer?.village ?? '',
       branch_name: customer?.branch_name ?? '',
+      branch_type: customer?.branch_type ?? '',
       call_type: record.call_type,
       call_reason: record.call_reason,
       customer_type: record.customer_type === 'Old' ? 'Old' : 'New',
@@ -170,6 +174,7 @@ export default function CallHistory({
       detail_address: editValues.detail_address.trim() || null,
       village: editValues.village.trim() || null,
       branch_name: editValues.branch_name.trim() || null,
+      branch_type: editValues.branch_type.trim() || null,
       updated_at: new Date().toISOString(),
     };
     const originalPhone = normalizeMyanmarPhone(getCustomer(editing)?.phone ?? '');
@@ -213,6 +218,7 @@ export default function CallHistory({
         phone_snapshot: phone,
         customer_name_snapshot: customerValues.customer_name,
         branch_name_snapshot: customerValues.branch_name,
+        branch_type_snapshot: customerValues.branch_type,
       })
       .eq('id', editing.id);
     setSaving(false);
@@ -307,6 +313,10 @@ export default function CallHistory({
               <input className={inputCls} value={editValues.branch_name} onChange={(event) => setEditValues((current) => ({ ...current, branch_name: event.target.value }))} />
             </div>
             <div>
+              <label className={labelCls}>Branch Type</label>
+              <input className={inputCls} value={editValues.branch_type} onChange={(event) => setEditValues((current) => ({ ...current, branch_type: event.target.value }))} />
+            </div>
+            <div>
               <label className={labelCls}>Call Type</label>
               <select required className={selectCls} value={editValues.call_type} onChange={(event) => setEditValues((current) => ({ ...current, call_type: event.target.value }))}>
                 {!callTypes.some((option) => option.label === editValues.call_type) && <option value={editValues.call_type}>{editValues.call_type}</option>}
@@ -361,6 +371,7 @@ export default function CallHistory({
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Branch</th>
+                <th className="px-4 py-3">Branch Type</th>
                 <th className="px-4 py-3">Customer Type</th>
                 <th className="px-4 py-3">Call Type</th>
                 <th className="px-4 py-3">Reason</th>
@@ -378,6 +389,7 @@ export default function CallHistory({
                     <td className="whitespace-nowrap px-4 py-3">{customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{customer?.customer_name || '—'}</td>
                     <td className="px-4 py-3">{customer?.branch_name || '—'}</td>
+                    <td className="px-4 py-3">{customer?.branch_type || '—'}</td>
                     <td className="px-4 py-3">{customerTypeLabel(record.customer_type)}</td>
                     <td className="px-4 py-3">{record.call_type}</td>
                     <td className="px-4 py-3">{record.call_reason}</td>

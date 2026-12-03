@@ -3,31 +3,39 @@
 -- customer values that were true at the time of each call.
 
 ALTER TABLE public.customers
-  ADD COLUMN IF NOT EXISTS branch_name text;
+  ADD COLUMN IF NOT EXISTS branch_name text,
+  ADD COLUMN IF NOT EXISTS branch_type text;
 
 CREATE TABLE IF NOT EXISTS public.branches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
+  branch_type text,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (name)
 );
 
-INSERT INTO public.branches (name)
-SELECT DISTINCT btrim(branch_name)
+ALTER TABLE public.branches
+  ADD COLUMN IF NOT EXISTS branch_type text;
+
+INSERT INTO public.branches (name, branch_type)
+SELECT DISTINCT ON (btrim(branch_name)) btrim(branch_name), NULLIF(btrim(branch_type), '')
 FROM public.customers
 WHERE branch_name IS NOT NULL AND btrim(branch_name) <> ''
+ORDER BY btrim(branch_name), updated_at DESC NULLS LAST
 ON CONFLICT (name) DO NOTHING;
 
 ALTER TABLE public.call_logs
   ADD COLUMN IF NOT EXISTS phone_snapshot text,
   ADD COLUMN IF NOT EXISTS customer_name_snapshot text,
-  ADD COLUMN IF NOT EXISTS branch_name_snapshot text;
+  ADD COLUMN IF NOT EXISTS branch_name_snapshot text,
+  ADD COLUMN IF NOT EXISTS branch_type_snapshot text;
 
 UPDATE public.call_logs AS logs
 SET
   phone_snapshot = COALESCE(logs.phone_snapshot, customers.phone),
   customer_name_snapshot = COALESCE(logs.customer_name_snapshot, customers.customer_name),
-  branch_name_snapshot = COALESCE(logs.branch_name_snapshot, customers.branch_name)
+  branch_name_snapshot = COALESCE(logs.branch_name_snapshot, customers.branch_name),
+  branch_type_snapshot = COALESCE(logs.branch_type_snapshot, customers.branch_type)
 FROM public.customers AS customers
 WHERE customers.id = logs.customer_id;
 

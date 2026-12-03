@@ -20,6 +20,7 @@ const emptyCustomer = {
   detail_address: '',
   village: '',
   branch_name: '',
+  branch_type: '',
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
@@ -79,6 +80,7 @@ function readCallDraft(userId: string): CallDraft {
         detail_address: asText(savedDetails.detail_address),
         village: asText(savedDetails.village),
         branch_name: asText(savedDetails.branch_name),
+        branch_type: asText(savedDetails.branch_type),
       },
       callType: asText(parsed.callType),
       callReason: asText(parsed.callReason),
@@ -190,7 +192,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     call_reason: [],
   });
   const [optionsError, setOptionsError] = useState<string | null>(null);
-  const [branches, setBranches] = useState<string[]>([]);
+  const [branches, setBranches] = useState<Array<{ name: string; branch_type: string | null }>>([]);
   const [branchesError, setBranchesError] = useState<string | null>(null);
 
   async function loadOptions() {
@@ -211,11 +213,11 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   }, []);
 
   async function loadBranches() {
-    const { data, error } = await supabase.from('branches').select('name').order('name');
+    const { data, error } = await supabase.from('branches').select('name, branch_type').order('name');
     if (error) setBranchesError(`Could not load Branch Names. ${error.message}`);
     else {
       setBranchesError(null);
-      setBranches((data ?? []).map((branch) => branch.name));
+      setBranches((data ?? []).map((branch) => ({ name: branch.name, branch_type: branch.branch_type ?? null })));
     }
   }
 
@@ -280,6 +282,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         detail_address: data.detail_address ?? '',
         village: data.village ?? '',
         branch_name: data.branch_name ?? '',
+        branch_type: data.branch_type ?? '',
       });
       setLookupState('found');
     } else {
@@ -354,6 +357,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       phone_snapshot: normalizedPhone,
       customer_name_snapshot: details.customer_name.trim() || null,
       branch_name_snapshot: details.branch_name.trim() || null,
+      branch_type_snapshot: details.branch_type.trim() || null,
     });
     setSaving(false);
     if (logError) {

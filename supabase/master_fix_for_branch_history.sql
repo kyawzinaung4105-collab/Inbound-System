@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.customers (
   detail_address text,
   village text,
   branch_name text,
+  branch_type text,
   created_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now()
 );
@@ -55,13 +56,16 @@ ON CONFLICT (category, label) DO NOTHING;
 -- ============================================================
 ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS branch_name text;
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS branch_type text;
 
 ALTER TABLE public.call_logs
   ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS customer_type text,
   ADD COLUMN IF NOT EXISTS phone_snapshot text,
   ADD COLUMN IF NOT EXISTS customer_name_snapshot text,
-  ADD COLUMN IF NOT EXISTS branch_name_snapshot text;
+  ADD COLUMN IF NOT EXISTS branch_name_snapshot text,
+  ADD COLUMN IF NOT EXISTS branch_type_snapshot text;
 
 ALTER TABLE public.call_logs
   ALTER COLUMN user_id SET DEFAULT auth.uid(),
@@ -105,15 +109,20 @@ END $$;
 CREATE TABLE IF NOT EXISTS public.branches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL UNIQUE,
+  branch_type text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.branches
+  ADD COLUMN IF NOT EXISTS branch_type text;
+
 -- Copy any existing customer Branch Names into the dropdown list.
-INSERT INTO public.branches (name)
-SELECT DISTINCT btrim(branch_name)
+INSERT INTO public.branches (name, branch_type)
+SELECT DISTINCT ON (btrim(branch_name)) btrim(branch_name), NULLIF(btrim(branch_type), '')
 FROM public.customers
 WHERE branch_name IS NOT NULL
   AND btrim(branch_name) <> ''
+ORDER BY btrim(branch_name), updated_at DESC NULLS LAST
 ON CONFLICT (name) DO NOTHING;
 
 -- ============================================================
@@ -123,7 +132,8 @@ UPDATE public.call_logs AS logs
 SET
   phone_snapshot = COALESCE(logs.phone_snapshot, customers.phone),
   customer_name_snapshot = COALESCE(logs.customer_name_snapshot, customers.customer_name),
-  branch_name_snapshot = COALESCE(logs.branch_name_snapshot, customers.branch_name)
+  branch_name_snapshot = COALESCE(logs.branch_name_snapshot, customers.branch_name),
+  branch_type_snapshot = COALESCE(logs.branch_type_snapshot, customers.branch_type)
 FROM public.customers AS customers
 WHERE customers.id = logs.customer_id;
 

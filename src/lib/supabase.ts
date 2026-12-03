@@ -35,6 +35,7 @@ export interface Customer {
   detail_address: string | null;
   village: string | null;
   branch_name: string | null;
+  branch_type: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +52,7 @@ export interface CallLog {
   phone_snapshot: string | null;
   customer_name_snapshot: string | null;
   branch_name_snapshot: string | null;
+  branch_type_snapshot: string | null;
   created_at: string;
 }
 

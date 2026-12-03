@@ -10,9 +10,10 @@ interface CustomerFormProps {
     detail_address: string;
     village: string;
     branch_name: string;
+    branch_type: string;
   };
   onChange: (field: string, value: string) => void;
-  branches: string[];
+  branches: Array<{ name: string; branch_type: string | null }>;
 }
 
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
@@ -23,7 +24,7 @@ export default function CustomerForm({ mode, values, onChange, branches }: Custo
   const [branchOpen, setBranchOpen] = useState(false);
   const branchMatches = useMemo(() => {
     const query = values.branch_name.trim().toLowerCase();
-    return branches.filter((branch) => !query || branch.toLowerCase().startsWith(query));
+    return branches.filter((branch) => !query || branch.name.toLowerCase().startsWith(query));
   }, [branches, values.branch_name]);
   return (
     <div className="space-y-4">
@@ -73,8 +74,15 @@ export default function CustomerForm({ mode, values, onChange, branches }: Custo
             <Building2 className="inline h-3.5 w-3.5 mr-1 text-slate-400" />
             Branch Name
           </label>
-          <input className={inputCls} value={values.branch_name} onChange={(e) => { onChange('branch_name', e.target.value); setBranchOpen(true); }} onFocus={() => setBranchOpen(true)} onBlur={() => window.setTimeout(() => setBranchOpen(false), 150)} placeholder="Type to search Branch Name" role="combobox" aria-expanded={branchOpen} />
-          {branchOpen && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">{branchMatches.length ? branchMatches.map((branch) => <button type="button" key={branch} className="block w-full px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-teal-50" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange('branch_name', branch); setBranchOpen(false); }}>{branch}</button>) : <p className="px-3.5 py-2 text-sm text-slate-500">No matching Branch Name</p>}</div>}
+          <input className={inputCls} value={values.branch_name} onChange={(e) => { const nextName = e.target.value; onChange('branch_name', nextName); const exact = branches.find((branch) => branch.name.toLowerCase() === nextName.trim().toLowerCase()); onChange('branch_type', exact?.branch_type ?? ''); setBranchOpen(true); }} onFocus={() => setBranchOpen(true)} onBlur={() => window.setTimeout(() => setBranchOpen(false), 150)} placeholder="Type to search Branch Name" role="combobox" aria-expanded={branchOpen} />
+          {branchOpen && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">{branchMatches.length ? branchMatches.map((branch) => <button type="button" key={branch.name} className="block w-full px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-teal-50" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange('branch_name', branch.name); onChange('branch_type', branch.branch_type ?? ''); setBranchOpen(false); }}><span className="block">{branch.name}</span>{branch.branch_type && <span className="block text-xs text-slate-400">{branch.branch_type}</span>}</button>) : <p className="px-3.5 py-2 text-sm text-slate-500">No matching Branch Name</p>}</div>}
+        </div>
+        <div>
+          <label className={labelCls}>
+            <Building2 className="inline h-3.5 w-3.5 mr-1 text-slate-400" />
+            Branch Type
+          </label>
+          <input className={inputCls + ' bg-slate-50'} value={values.branch_type} readOnly aria-readonly="true" placeholder="Auto-selected from Branch Name" />
         </div>
         <div>
           <label className={labelCls}>

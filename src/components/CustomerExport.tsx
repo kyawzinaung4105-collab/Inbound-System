@@ -11,9 +11,10 @@ type CustomerRow = {
   detail_address: string;
   village: string;
   branch_name: string;
+  branch_type: string;
 };
 
-const exportFields = ['Customer Ph No', 'Customer Name', 'Client', 'NRC', 'Adress', 'Branch Name', 'Village'];
+const exportFields = ['Customer Ph No', 'Customer Name', 'Client', 'NRC', 'Adress', 'Branch Name', 'Branch Type', 'Village'];
 
 export default function CustomerExport({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,7 @@ export default function CustomerExport({ onBack }: { onBack: () => void }) {
     for (let start = 0; ; start += 1000) {
       const { data, error: queryError } = await supabase
         .from('customers')
-        .select('phone, customer_name, client_id, nrc_no, detail_address, village, branch_name')
+        .select('phone, customer_name, client_id, nrc_no, detail_address, village, branch_name, branch_type')
         .order('phone')
         .range(start, start + 999);
       if (queryError) {
@@ -46,6 +47,7 @@ export default function CustomerExport({ onBack }: { onBack: () => void }) {
       NRC: row.nrc_no,
       Adress: row.detail_address,
       'Branch Name': row.branch_name,
+      'Branch Type': row.branch_type,
       Village: row.village,
     }));
     const worksheet = XLSX.utils.json_to_sheet(exportRows);
