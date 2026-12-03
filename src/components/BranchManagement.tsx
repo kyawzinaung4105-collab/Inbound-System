@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, Download, FileUp, Plus, Trash2 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 
 interface Branch {
@@ -58,6 +59,49 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
     await loadBranches();
   }
 
+  function downloadTemplate() {
+    const sheet = XLSX.utils.json_to_sheet([{ 'Branch Name': 'Yangon Branch' }]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Branches');
+    XLSX.writeFile(workbook, 'branch-name-import-template.xlsx');
+  }
+
+  async function importBranches(file: File) {
+    setMessage(null);
+    setError(null);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      if (!rawRows.length) {
+        setError('The Branch Excel file is empty.');
+        return;
+      }
+      const headers = Object.keys(rawRows[0]);
+      const branchHeader = headers.find((header) => ['branch name', 'branch', 'name'].includes(String(header).trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')));
+      if (!branchHeader) {
+        setError('Branch Excel file must contain a Branch Name or Name column.');
+        return;
+      }
+      const names = [...new Set(rawRows.map((row) => String(row[branchHeader] ?? '').trim()).filter(Boolean))];
+      if (!names.length) {
+        setError('No Branch Names were found in the Excel file.');
+        return;
+      }
+      setSaving(true);
+      const { error: importError } = await supabase.from('branches').upsert(names.map((branchName) => ({ name: branchName })), { onConflict: 'name', ignoreDuplicates: true });
+      setSaving(false);
+      if (importError) {
+        setError(`Could not import Branch Names. ${importError.message}`);
+        return;
+      }
+      setMessage(`${names.length} Branch Name${names.length === 1 ? '' : 's'} imported successfully.`);
+      await loadBranches();
+    } catch {
+      setError('Could not read this file. Please use .xlsx or .xls format.');
+    }
+  }
+
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
       <div className="mb-6 flex items-center gap-3">
@@ -70,6 +114,11 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
         <input className={inputCls} value={name} onChange={(event) => setName(event.target.value)} placeholder="Add Branch Name" />
         <button type="submit" disabled={saving || !name.trim()} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-4 w-4" />Add</button>
       </form>
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/50 p-4">
+        <p className="mr-auto text-sm text-slate-600">Import many Branch Names from Excel</p>
+        <button type="button" onClick={downloadTemplate} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" />Template</button>
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800"><FileUp className="h-3.5 w-3.5" />Import Excel<input type="file" accept=".xlsx,.xls" className="hidden" disabled={saving} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importBranches(file); event.target.value = ''; }} /></label>
+      </div>
       {loading ? <p className="mt-5 text-sm text-slate-500">Loading branches...</p> : (
         <div className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200">
           {branches.map((branch) => <div key={branch.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700"><span className="flex items-center gap-2"><Building2 className="h-4 w-4 text-teal-700" />{branch.name}</span><button type="button" onClick={() => void deleteBranch(branch)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>)}
