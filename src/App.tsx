@@ -273,6 +273,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       return;
     }
     if (data) {
+      const matchingBranch = branches.find((branch) => branch.name.toLowerCase() === String(data.branch_name ?? '').trim().toLowerCase());
       setCustomerId(data.id);
       setCustomerType('Old');
       setDetails({
@@ -282,7 +283,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         detail_address: data.detail_address ?? '',
         village: data.village ?? '',
         branch_name: data.branch_name ?? '',
-        branch_type: data.branch_type ?? '',
+        branch_type: data.branch_type ?? matchingBranch?.branch_type ?? '',
       });
       setLookupState('found');
     } else {
