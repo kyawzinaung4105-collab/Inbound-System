@@ -224,6 +224,10 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   }, []);
 
   useEffect(() => {
+    if (view === 'calls') void loadBranches();
+  }, [view]);
+
+  useEffect(() => {
     const draft: CallDraft = {
       phone,
       lookupState,
