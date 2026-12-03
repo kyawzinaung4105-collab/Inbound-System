@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
+import { ArrowLeft, Building2, ChevronDown, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
@@ -7,6 +7,7 @@ import UserManagement from '@/components/UserManagement';
 import CallHistory from '@/components/CallHistory';
 import CallReport from '@/components/CallReport';
 import OptionManagement from '@/components/OptionManagement';
+import BranchManagement from '@/components/BranchManagement';
 import CustomerImport from '@/components/CustomerImport';
 import CustomerExport from '@/components/CustomerExport';
 import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
@@ -22,7 +23,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'import' | 'export';
+type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'branches' | 'import' | 'export';
 
 interface CallDraft {
   phone: string;
@@ -83,7 +84,7 @@ function readCallDraft(userId: string): CallDraft {
       callReason: asText(parsed.callReason),
       customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'import' || parsed.view === 'export' ? parsed.view : 'calls',
+      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'branches' || parsed.view === 'import' || parsed.view === 'export' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -189,6 +190,8 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     call_reason: [],
   });
   const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [branchesError, setBranchesError] = useState<string | null>(null);
 
   async function loadOptions() {
     const { data, error } = await supabase.from('call_options').select('*').order('label');
@@ -205,6 +208,19 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
 
   useEffect(() => {
     void loadOptions();
+  }, []);
+
+  async function loadBranches() {
+    const { data, error } = await supabase.from('branches').select('name').order('name');
+    if (error) setBranchesError(`Could not load Branch Names. ${error.message}`);
+    else {
+      setBranchesError(null);
+      setBranches((data ?? []).map((branch) => branch.name));
+    }
+  }
+
+  useEffect(() => {
+    void loadBranches();
   }, []);
 
   useEffect(() => {
@@ -331,6 +347,9 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       customer_type: customerType,
       remark: remark || null,
       creator_name: userEmail || null,
+      phone_snapshot: normalizedPhone,
+      customer_name_snapshot: details.customer_name.trim() || null,
+      branch_name_snapshot: details.branch_name.trim() || null,
     });
     setSaving(false);
     if (logError) {
@@ -384,6 +403,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
                   <div className="absolute right-0 top-12 z-20 w-72 rounded-2xl bg-white p-2 text-slate-700 shadow-xl ring-1 ring-slate-200">
                     <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">System Settings</p>
                     {canReport && <button type="button" onClick={() => navigate('options')} className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage call types and reasons</span></span></button>}
+                    {canReport && <button type="button" onClick={() => navigate('branches')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-100 text-teal-700"><Building2 className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Branch Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage Branch Name values</span></span></button>}
                     {canReport && <button type="button" onClick={() => navigate('import')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="mt-0.5 block text-xs text-slate-500">Upload customer data from Excel</span></span></button>}
                     {canReport && <button type="button" onClick={() => navigate('export')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><Download className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Export Customers</span><span className="mt-0.5 block text-xs text-slate-500">Download customer data as Excel</span></span></button>}
                     {role === 'admin' && <button type="button" onClick={() => navigate('users')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage accounts and access roles</span></span></button>}
@@ -399,7 +419,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
                 {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
-                {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="block text-xs font-normal text-slate-500">Manage call types and reasons</span></span></button><button type="button" onClick={() => navigate('import')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="block text-xs font-normal text-slate-500">Upload customer data from Excel</span></span></button><button type="button" onClick={() => navigate('export')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><Download className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Export Customers</span><span className="block text-xs font-normal text-slate-500">Download customer data as Excel</span></span></button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="block text-xs font-normal text-slate-500">Manage accounts and access roles</span></span></button>}</div>}
+                {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="block text-xs font-normal text-slate-500">Manage call types and reasons</span></span></button><button type="button" onClick={() => navigate('branches')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-100 text-teal-700"><Building2 className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Branch Management</span><span className="block text-xs font-normal text-slate-500">Manage Branch Name values</span></span></button><button type="button" onClick={() => navigate('import')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="block text-xs font-normal text-slate-500">Upload customer data from Excel</span></span></button><button type="button" onClick={() => navigate('export')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><Download className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Export Customers</span><span className="block text-xs font-normal text-slate-500">Download customer data from Excel</span></span></button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="block text-xs font-normal text-slate-500">Manage accounts and access roles</span></span></button>}</div>}
                 <button type="button" onClick={() => void onSignOut()} className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-slate-100 px-4 py-3 pt-4 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-4 w-4" />Logout</button>
               </div>
             )}
@@ -408,11 +428,12 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       </header>
 
       <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
-        {(initialError || optionsError) && (
+        {(initialError || optionsError || branchesError) && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <p className="font-semibold">Some system functions are unavailable.</p>
             {initialError && <p className="mt-1">{initialError}</p>}
             {optionsError && <p className="mt-1">{optionsError}</p>}
+            {branchesError && <p className="mt-1">{branchesError}</p>}
             <button type="button" onClick={() => void loadOptions()} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800">Retry</button>
           </div>
         )}
@@ -424,6 +445,8 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           <CustomerExport onBack={() => setView('calls')} />
         ) : view === 'options' && canReport ? (
           <OptionManagement onBack={() => { void loadOptions(); setView('calls'); }} />
+        ) : view === 'branches' && canReport ? (
+          <BranchManagement onBack={() => { void loadBranches(); setView('calls'); }} />
         ) : view === 'history' ? (
           <CallHistory
             onBack={() => setView('calls')}
@@ -445,7 +468,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           <h2 className="text-base font-semibold text-slate-900">Customer Phone Number</h2>
           <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number. If they called before, their details appear automatically.</p>
           <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void handleLookup(); }}>
-            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(null); }} placeholder="Enter Myanmar mobile number" inputMode="tel" />
+            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(null); }} placeholder="Enter Phone No (e.g. 979556238)" inputMode="tel" />
             <button type="submit" className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98]">Search</button>
           </form>
           {phoneError && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{phoneError}</p>}
@@ -460,7 +483,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
               <button type="button" onClick={handleBackToPhone} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400 bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900 shadow-sm hover:bg-amber-200 hover:shadow-md disabled:opacity-60"><ArrowLeft className="h-3.5 w-3.5" />Back to Phone Number</button>
             </div>
 
-            <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
+            <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} branches={branches} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
 
             <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3">
               <div className="relative">

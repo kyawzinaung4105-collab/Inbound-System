@@ -48,6 +48,9 @@ export interface CallLog {
   customer_type: 'Old' | 'New';
   remark: string | null;
   creator_name: string | null;
+  phone_snapshot: string | null;
+  customer_name_snapshot: string | null;
+  branch_name_snapshot: string | null;
   created_at: string;
 }
 

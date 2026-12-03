@@ -3,6 +3,9 @@ import { supabase } from '@/lib/supabase';
 export interface CustomerSummary {
   phone: string;
   customer_name: string | null;
+  phone_snapshot?: string | null;
+  customer_name_snapshot?: string | null;
+  branch_name_snapshot?: string | null;
   client_id?: string | null;
   nrc_no?: string | null;
   detail_address?: string | null;
@@ -20,10 +23,13 @@ export interface CallLogRow {
   customer_type: 'Old' | 'New';
   remark: string | null;
   creator_name: string | null;
+  phone_snapshot: string | null;
+  customer_name_snapshot: string | null;
+  branch_name_snapshot: string | null;
   customers: CustomerSummary | CustomerSummary[] | null;
 }
 
-const callLogSelection = 'id, customer_id, created_at, user_id, call_type, call_reason, customer_type, remark, creator_name, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, village)';
+const callLogSelection = 'id, customer_id, created_at, user_id, call_type, call_reason, customer_type, remark, creator_name, phone_snapshot, customer_name_snapshot, branch_name_snapshot, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, village)';
 const pageSize = 1000;
 
 export async function getLatestCallTimestamp(userId?: string) {

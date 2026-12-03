@@ -1,4 +1,5 @@
 import { IdCard, FileText, MapPin, Home, Building2, UserRound } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 interface CustomerFormProps {
   mode: 'new' | 'existing';
@@ -11,13 +12,19 @@ interface CustomerFormProps {
     branch_name: string;
   };
   onChange: (field: string, value: string) => void;
+  branches: string[];
 }
 
 const labelCls = 'block text-sm font-medium text-slate-700 mb-1.5';
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition disabled:bg-slate-50 disabled:text-slate-500';
 
-export default function CustomerForm({ mode, values, onChange }: CustomerFormProps) {
+export default function CustomerForm({ mode, values, onChange, branches }: CustomerFormProps) {
+  const [branchOpen, setBranchOpen] = useState(false);
+  const branchMatches = useMemo(() => {
+    const query = values.branch_name.trim().toLowerCase();
+    return branches.filter((branch) => !query || branch.toLowerCase().startsWith(query));
+  }, [branches, values.branch_name]);
   return (
     <div className="space-y-4">
       <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -61,17 +68,13 @@ export default function CustomerForm({ mode, values, onChange }: CustomerFormPro
             placeholder="e.g. 12/AB(C)123456"
           />
         </div>
-        <div>
+        <div className="relative">
           <label className={labelCls}>
             <Building2 className="inline h-3.5 w-3.5 mr-1 text-slate-400" />
             Branch Name
           </label>
-          <input
-            className={inputCls}
-            value={values.branch_name}
-            onChange={(e) => onChange('branch_name', e.target.value)}
-            placeholder="Enter branch name"
-          />
+          <input className={inputCls} value={values.branch_name} onChange={(e) => { onChange('branch_name', e.target.value); setBranchOpen(true); }} onFocus={() => setBranchOpen(true)} onBlur={() => window.setTimeout(() => setBranchOpen(false), 150)} placeholder="Type to search Branch Name" role="combobox" aria-expanded={branchOpen} />
+          {branchOpen && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">{branchMatches.length ? branchMatches.map((branch) => <button type="button" key={branch} className="block w-full px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-teal-50" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange('branch_name', branch); setBranchOpen(false); }}>{branch}</button>) : <p className="px-3.5 py-2 text-sm text-slate-500">No matching Branch Name</p>}</div>}
         </div>
         <div>
           <label className={labelCls}>

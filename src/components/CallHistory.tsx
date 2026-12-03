@@ -38,7 +38,14 @@ const initialFilter: DateFilterState = {
 };
 
 function getCustomer(record: CallLogRow) {
-  return Array.isArray(record.customers) ? record.customers[0] ?? null : record.customers;
+  const customer = Array.isArray(record.customers) ? record.customers[0] ?? null : record.customers;
+  if (!customer) return null;
+  return {
+    ...customer,
+    phone: record.phone_snapshot ?? customer.phone,
+    customer_name: record.customer_name_snapshot ?? customer.customer_name,
+    branch_name: record.branch_name_snapshot ?? customer.branch_name,
+  };
 }
 
 function toMyanmarDateTimeInput(value: string) {
@@ -203,6 +210,9 @@ export default function CallHistory({
         call_reason: editValues.call_reason,
         customer_type: editValues.customer_type,
         remark: editValues.remark.trim() || null,
+        phone_snapshot: phone,
+        customer_name_snapshot: customerValues.customer_name,
+        branch_name_snapshot: customerValues.branch_name,
       })
       .eq('id', editing.id);
     setSaving(false);
@@ -350,6 +360,7 @@ export default function CallHistory({
                 <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Branch</th>
                 <th className="px-4 py-3">Customer Type</th>
                 <th className="px-4 py-3">Call Type</th>
                 <th className="px-4 py-3">Reason</th>
@@ -366,6 +377,7 @@ export default function CallHistory({
                     <td className="whitespace-nowrap px-4 py-3">{displayTimestamp(record.created_at)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{customer?.customer_name || '—'}</td>
+                    <td className="px-4 py-3">{customer?.branch_name || '—'}</td>
                     <td className="px-4 py-3">{customerTypeLabel(record.customer_type)}</td>
                     <td className="px-4 py-3">{record.call_type}</td>
                     <td className="px-4 py-3">{record.call_reason}</td>

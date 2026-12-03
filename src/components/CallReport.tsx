@@ -19,7 +19,14 @@ const initialFilter: DateFilterState = {
 };
 
 function getCustomer(row: CallLogRow) {
-  return Array.isArray(row.customers) ? row.customers[0] ?? null : row.customers;
+  const customer = Array.isArray(row.customers) ? row.customers[0] ?? null : row.customers;
+  if (!customer) return null;
+  return {
+    ...customer,
+    phone: row.phone_snapshot ?? customer.phone,
+    customer_name: row.customer_name_snapshot ?? customer.customer_name,
+    branch_name: row.branch_name_snapshot ?? customer.branch_name,
+  };
 }
 
 function displayTimestamp(value: string) {
@@ -100,12 +107,13 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
 
   function exportReport() {
     if (!records.length) return;
-    const headers = ['Customer Ph No', 'Customer Name', 'Client ID', 'Customer Type', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date (Myanmar)', 'Remark'];
+    const headers = ['Customer Ph No', 'Customer Name', 'Branch Name', 'Client ID', 'Customer Type', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date (Myanmar)', 'Remark'];
     const rows = records.map((row) => {
       const customer = getCustomer(row);
       return {
         'Customer Ph No': customer?.phone ?? '',
         'Customer Name': customer?.customer_name ?? '',
+        'Branch Name': customer?.branch_name ?? '',
         'Client ID': customer?.client_id ?? '',
         'Customer Type': row.customer_type ?? '',
         'Call Type': row.call_type ?? '',
@@ -187,6 +195,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
                 <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Branch</th>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Call Type</th>
                 <th className="px-4 py-3">Creator</th>
@@ -202,6 +211,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
                     <td className="whitespace-nowrap px-4 py-3">{displayTimestamp(row.created_at)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{customer?.customer_name || '—'}</td>
+                    <td className="px-4 py-3">{customer?.branch_name || '—'}</td>
                     <td className="px-4 py-3">{row.customer_type}</td>
                     <td className="px-4 py-3">{row.call_type}</td>
                     <td className="px-4 py-3">{row.creator_name || '—'}</td>
