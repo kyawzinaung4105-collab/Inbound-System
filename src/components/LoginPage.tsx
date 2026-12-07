@@ -15,7 +15,13 @@ export default function LoginPage() {
     setError(null);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-    if (signInError) setError('Email or password is incorrect, or the account has not been confirmed.');
+    if (signInError) {
+      const message = signInError.message.toLowerCase();
+      if (message.includes('email not confirmed')) setError('ဒီ account ရဲ့ email ကို အရင် confirm လုပ်ပေးပါ။ Supabase confirmation email ကို inbox/spam ထဲမှာ စစ်ပါ။');
+      else if (message.includes('invalid login credentials')) setError('Email သို့မဟုတ် password မှားနေပါတယ်။');
+      else if (message.includes('failed to fetch') || message.includes('network')) setError('Supabase server ကို ချိတ်ဆက်မရပါ။ Internet connection ကို စစ်ပြီး ထပ်ကြိုးစားပါ။');
+      else setError(`Login မအောင်မြင်ပါ: ${signInError.message}`);
+    }
     setLoading(false);
   }
 
