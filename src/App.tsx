@@ -10,7 +10,7 @@ import OptionManagement from '@/components/OptionManagement';
 import BranchManagement from '@/components/BranchManagement';
 import CustomerImport, { type ImportProgress } from '@/components/CustomerImport';
 import CustomerImportHistory from '@/components/CustomerImportHistory';
-import CustomerExport from '@/components/CustomerExport';
+import CustomerExport, { type ExportProgress } from '@/components/CustomerExport';
 import PasswordResetPage from '@/components/PasswordResetPage';
 import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
 import type { Session } from '@supabase/supabase-js';
@@ -192,6 +192,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   const [savedMsg, setSavedMsg] = useState(false);
   const [view, setView] = useState<CallView>(initialDraft.view);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [options, setOptions] = useState<{ call_type: CallOption[]; call_reason: CallOption[] }>({
@@ -392,6 +393,15 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       ? 100
       : Math.floor((importProgress.importedRows / Math.max(importProgress.totalRows, 1)) * 100)
     : 0;
+  const exportPercent = exportProgress
+    ? exportProgress.status === 'completed'
+      ? 100
+      : exportProgress.phase === 'building'
+        ? 95
+        : exportProgress.totalRows
+          ? Math.floor((exportProgress.exportedRows / exportProgress.totalRows) * 95)
+          : 0
+    : 0;
 
   function navigate(nextView: CallView) {
     setView(nextView);
@@ -467,7 +477,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         ) : view === 'import-history' && canReport ? (
           <CustomerImportHistory onBack={() => setView('import')} />
         ) : view === 'export' && canReport ? (
-          <CustomerExport onBack={() => setView('calls')} />
+          <CustomerExport onBack={() => setView('calls')} onExportProgress={setExportProgress} isExporting={exportProgress?.status === 'running'} />
         ) : view === 'options' && canReport ? (
           <OptionManagement onBack={() => { void loadOptions(); setView('calls'); }} />
         ) : view === 'branches' && canReport ? (
@@ -572,6 +582,23 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-slate-600"><span>{importProgress.importedRows.toLocaleString()} / {importProgress.totalRows.toLocaleString()} rows</span><span className="font-semibold">{importProgress.status === 'failed' ? `${importPercent}% · stopped` : `${importPercent}%`}</span></div>
           {importProgress.error && <p className="mt-2 text-xs text-rose-700">{importProgress.error}</p>}
+        </aside>
+      )}
+      {exportProgress && (
+        <aside className={`fixed inset-x-3 z-50 mx-auto max-w-lg rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200 ${importProgress ? 'bottom-36 sm:bottom-36' : 'bottom-3 sm:bottom-5'} sm:inset-x-auto sm:right-5 sm:w-[28rem]`} role="status" aria-live="polite">
+          <div className="flex items-start gap-3">
+            <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${exportProgress.status === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}><Download className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-slate-900">{exportProgress.status === 'running' ? exportProgress.phase === 'counting' ? 'Counting customer records' : exportProgress.phase === 'fetching' ? 'Exporting customer data' : 'Preparing Excel file' : exportProgress.status === 'completed' ? 'Customer export complete' : 'Customer export stopped'}</p>
+              <p className="truncate text-xs text-slate-500" title={exportProgress.fileName}>{exportProgress.fileName}</p>
+            </div>
+            {exportProgress.status !== 'running' && <button type="button" onClick={() => setExportProgress(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Dismiss export status"><X className="h-4 w-4" /></button>}
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Customer export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={exportPercent}>
+            <div className={`h-full rounded-full transition-all duration-300 ${exportProgress.status === 'failed' ? 'bg-rose-500' : 'bg-emerald-600'}`} style={{ width: `${exportPercent}%` }} />
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs text-slate-600"><span>{exportProgress.phase === 'building' && exportProgress.status === 'running' ? 'Creating Excel file…' : `${exportProgress.exportedRows.toLocaleString()} / ${(exportProgress.totalRows ?? 0).toLocaleString()} rows`}</span><span className="font-semibold">{exportProgress.status === 'failed' ? `${exportPercent}% · stopped` : `${exportPercent}%`}</span></div>
+          {exportProgress.error && <p className="mt-2 text-xs text-rose-700">{exportProgress.error}</p>}
         </aside>
       )}
     </div>
