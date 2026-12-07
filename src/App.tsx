@@ -10,6 +10,7 @@ import OptionManagement from '@/components/OptionManagement';
 import BranchManagement from '@/components/BranchManagement';
 import CustomerImport from '@/components/CustomerImport';
 import CustomerExport from '@/components/CustomerExport';
+import PasswordResetPage from '@/components/PasswordResetPage';
 import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
 import type { Session } from '@supabase/supabase-js';
 
@@ -124,6 +125,7 @@ export default function App() {
   const [role, setRole] = useState<AppRole>('user');
   const [roleLoading, setRoleLoading] = useState(false);
   const [roleError, setRoleError] = useState<string | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -131,7 +133,8 @@ export default function App() {
       setAuthLoading(false);
     });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       setSession(nextSession);
       setAuthLoading(false);
     });
@@ -151,7 +154,9 @@ export default function App() {
     });
   }, [session]);
 
-  if (authLoading || roleLoading) return null;
+  if (authLoading) return null;
+  if (recoveryMode) return <PasswordResetPage onDone={() => { setRecoveryMode(false); void supabase.auth.signOut(); }} />;
+  if (roleLoading) return null;
   if (!session) return <LoginPage />;
 
   return (
