@@ -3,27 +3,24 @@ import { ArrowLeft, Download, FileUp, History } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
+import { deletePendingImportRecovery, savePendingImportRecovery, uploadStagedCustomerImport, type CustomerImportRow } from '@/lib/customerJobs';
 
 export type ImportProgressStatus = 'running' | 'completed' | 'failed';
+export type ImportProgressPhase = 'staging' | 'processing';
 
 export interface ImportProgress {
+  jobId: string;
   fileName: string;
   totalRows: number;
+  stagedRows: number;
   importedRows: number;
+  phase: ImportProgressPhase;
   status: ImportProgressStatus;
   startedAt: string;
   error: string | null;
 }
 
-type CustomerRow = {
-  phone: string;
-  customer_name: string;
-  client_id: string;
-  nrc_no: string;
-  detail_address: string;
-  village: string;
-  branch_name: string;
-};
+type CustomerRow = CustomerImportRow;
 
 const fields: Array<keyof CustomerRow> = ['phone', 'customer_name', 'client_id', 'nrc_no', 'detail_address', 'village', 'branch_name'];
 const aliases: Record<keyof CustomerRow, string[]> = {
@@ -39,6 +36,7 @@ const aliases: Record<keyof CustomerRow, string[]> = {
 const emptyRow = (): CustomerRow => ({ phone: '', customer_name: '', client_id: '', nrc_no: '', detail_address: '', village: '', branch_name: '' });
 const normalizeHeader = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
 const textValue = (value: unknown) => value === null || value === undefined ? '' : String(value).trim();
+
 function makeTemplate() {
   const worksheet = XLSX.utils.json_to_sheet([{ 'Phone No': '95057907', 'Customer Name': 'Example Customer', 'Client ID': 'C-0001', 'NRC No': '', 'Detail Address': '', Village: '', 'Branch Name': '' }]);
   worksheet['!cols'] = fields.map(() => ({ wch: 22 }));
@@ -106,7 +104,7 @@ export default function CustomerImport({ onBack, onOpenHistory, onImportProgress
   }
 
   async function importRows() {
-    if (!rows.length || isImporting) return;
+    if (!rows.length || isImporting || loading) return;
     setLoading(true);
     setMessage(null);
     setError(null);
@@ -129,84 +127,65 @@ export default function CustomerImport({ onBack, onOpenHistory, onImportProgress
       return;
     }
 
-    let imported = 0;
+    const jobId = crypto.randomUUID();
     const startedAt = new Date().toISOString();
     const progress: ImportProgress = {
+      jobId,
       fileName,
       totalRows: rows.length,
+      stagedRows: 0,
       importedRows: 0,
+      phase: 'staging',
       status: 'running',
       startedAt,
       error: null,
     };
-    onImportProgress(progress);
 
-    const { data: historyRecord, error: historyInsertError } = await supabase
+    try {
+      // Keep a same-browser recovery copy until every row has reached Postgres.
+      await savePendingImportRecovery(jobId, userId, fileName, rows);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save recovery data for this import.');
+      setLoading(false);
+      return;
+    }
+
+    const { error: historyInsertError } = await supabase
       .from('customer_import_history')
       .insert({
+        id: jobId,
         file_name: fileName || 'customer-import.xlsx',
         total_rows: rows.length,
         imported_rows: 0,
         status: 'running',
         user_id: userId,
         user_email: userEmail || null,
-      })
-      .select('id')
-      .single();
+      });
 
-    if (historyInsertError || !historyRecord) {
-      const historyError = `Could not start import history tracking. Apply the latest Supabase migration and check database permissions. ${historyInsertError?.message ?? ''}`.trim();
-      onImportProgress({ ...progress, status: 'failed', error: historyError });
-      setError(historyError);
+    if (historyInsertError) {
+      await deletePendingImportRecovery(jobId).catch(() => undefined);
+      setError(`Could not start durable import tracking. Apply the latest Supabase migration and check database permissions. ${historyInsertError.message}`);
       setLoading(false);
       return;
     }
 
-    const batchSize = 50;
-    for (let start = 0; start < rows.length; start += batchSize) {
-      const batch = rows.slice(start, start + batchSize).map((row) => ({ ...row, updated_at: new Date().toISOString() }));
-      const { error: importError } = await supabase.from('customers').upsert(batch, { onConflict: 'phone' });
-      if (importError) {
-        const failure = `${importError.message}`;
-        const completedAt = new Date().toISOString();
-        await supabase.from('customer_import_history').update({
-          imported_rows: imported,
-          status: 'failed',
-          error_message: failure,
-          completed_at: completedAt,
-        }).eq('id', historyRecord.id);
-        onImportProgress({ ...progress, importedRows: imported, status: 'failed', error: failure });
-        setError(`Import stopped after ${imported} rows. ${failure}`);
-        setLoading(false);
-        return;
-      }
-
-      imported += batch.length;
-      await supabase.from('customer_import_history').update({ imported_rows: imported }).eq('id', historyRecord.id);
-      onImportProgress({ ...progress, importedRows: imported });
-    }
-
-    const completedAt = new Date().toISOString();
-    const { error: historyUpdateError } = await supabase.from('customer_import_history').update({
-      imported_rows: imported,
-      status: 'completed',
-      completed_at: completedAt,
-    }).eq('id', historyRecord.id);
-
-    if (historyUpdateError) {
-      const warning = `Import completed, but its history could not be marked complete. ${historyUpdateError.message}`;
-      onImportProgress({ ...progress, importedRows: imported, status: 'completed', error: warning });
-      setError(warning);
-      setMessage(`${imported} customer record${imported === 1 ? '' : 's'} imported successfully, but the history status could not be saved.`);
-      setLoading(false);
+    onImportProgress(progress);
+    try {
+      const stagedRows = await uploadStagedCustomerImport(jobId, rows, (count) => {
+        onImportProgress({ ...progress, stagedRows: count, phase: count >= rows.length ? 'processing' : 'staging' });
+      });
+      if (stagedRows !== rows.length) throw new Error(`Only ${stagedRows} of ${rows.length} rows were saved for background import.`);
+      onImportProgress({ ...progress, stagedRows, phase: 'processing' });
+      setMessage(`${rows.length.toLocaleString()} rows are safely queued. Importing will continue if you switch tabs, reload, or close this page.`);
       setRows([]);
-      return;
+    } catch (stageError) {
+      const messageText = stageError instanceof Error ? stageError.message : 'Could not save import rows for background processing.';
+      await supabase.from('customer_import_history').update({ error_message: messageText }).eq('id', jobId);
+      onImportProgress({ ...progress, error: messageText });
+      setError(`${messageText} Recovery data is saved in this browser and will resume when the app is opened again.`);
+    } finally {
+      setLoading(false);
     }
-
-    onImportProgress({ ...progress, importedRows: imported, status: 'completed' });
-    setLoading(false);
-    setMessage(`${imported} customer record${imported === 1 ? '' : 's'} imported successfully. Existing phone numbers were updated.`);
-    setRows([]);
   }
 
   return (
@@ -223,7 +202,7 @@ export default function CustomerImport({ onBack, onOpenHistory, onImportProgress
       </div>
       <div className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="font-semibold text-slate-900">Excel columns</h3><p className="mt-1 text-sm text-slate-500">Use: Phone No, Customer Name, Client, NRC, Adress, Branch Name, Village. Branch Type is matched automatically from Branch Management using Branch Name, so any Branch Type column in this file is ignored. Phone No must be a Myanmar mobile number with 8 to 10 digits in canonical format, such as 95057907 or 979556238.</p></div>
       {errors.length > 0 && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4"><p className="text-sm font-semibold text-rose-900">Invalid rows ({errors.length}) — import is blocked</p><ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-rose-800">{errors.slice(0, 50).map((item) => <li key={item}>{item}</li>)}</ul></div>}
-      {rows.length > 0 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4"><p className="text-sm font-semibold text-teal-900">{rows.length} valid row{rows.length === 1 ? '' : 's'} ready to import</p><button type="button" onClick={() => void importRows()} disabled={loading || isImporting} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{loading || isImporting ? 'Importing...' : 'Import to Database'}</button></div>}
+      {rows.length > 0 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4"><p className="text-sm font-semibold text-teal-900">{rows.length.toLocaleString()} valid row{rows.length === 1 ? '' : 's'} ready to import</p><button type="button" onClick={() => void importRows()} disabled={loading || isImporting} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{loading || isImporting ? 'Preparing import…' : 'Import to Database'}</button></div>}
     </section>
   );
 }

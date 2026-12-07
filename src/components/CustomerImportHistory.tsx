@@ -6,6 +6,7 @@ type ImportHistoryRecord = {
   id: string;
   file_name: string;
   total_rows: number;
+  staged_rows: number;
   imported_rows: number;
   status: 'running' | 'completed' | 'failed';
   error_message: string | null;
@@ -41,7 +42,7 @@ export default function CustomerImportHistory({ onBack }: { onBack: () => void }
     setError(null);
     const { data, error: queryError } = await supabase
       .from('customer_import_history')
-      .select('id, file_name, total_rows, imported_rows, status, error_message, user_email, created_at, completed_at')
+      .select('id, file_name, total_rows, staged_rows, imported_rows, status, error_message, user_email, created_at, completed_at')
       .order('created_at', { ascending: false });
 
     if (queryError) {
@@ -101,7 +102,7 @@ export default function CustomerImportHistory({ onBack }: { onBack: () => void }
               {records.map((record) => (
                 <tr key={record.id} className="align-top">
                   <td className="px-4 py-3"><p className="max-w-xs break-all font-semibold text-slate-800">{record.file_name}</p><p className="mt-1 text-xs text-slate-500">{record.user_email || 'Unknown user'}</p>{record.error_message && <p className="mt-2 max-w-md text-xs text-rose-700">{record.error_message}</p>}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{record.imported_rows.toLocaleString()} / {record.total_rows.toLocaleString()}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">{record.status === 'running' && record.staged_rows < record.total_rows ? `Saving ${record.staged_rows.toLocaleString()} / ${record.total_rows.toLocaleString()}` : `${record.imported_rows.toLocaleString()} / ${record.total_rows.toLocaleString()}`}</td>
                   <td className="whitespace-nowrap px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${record.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : record.status === 'failed' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{statusLabel(record.status)}</span></td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600">{displayTimestamp(record.created_at)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600">{displayTimestamp(record.completed_at)}</td>
