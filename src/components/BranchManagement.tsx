@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Download, FileUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, Check, Download, FileUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 
@@ -15,8 +15,11 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [name, setName] = useState('');
   const [branchType, setBranchType] = useState('');
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
+  const [editingBranchType, setEditingBranchType] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingBranchType, setUpdatingBranchType] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,8 +52,34 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
     await loadBranches();
   }
 
+  function startEditingBranchType(branch: Branch) {
+    setEditingBranchId(branch.id);
+    setEditingBranchType(branch.branch_type ?? '');
+    setMessage(null);
+    setError(null);
+  }
+
+  async function saveBranchType(branch: Branch) {
+    setUpdatingBranchType(true);
+    setMessage(null);
+    setError(null);
+    const { error: updateError } = await supabase
+      .from('branches')
+      .update({ branch_type: editingBranchType.trim() || null })
+      .eq('id', branch.id);
+    setUpdatingBranchType(false);
+    if (updateError) {
+      setError(`Could not update Branch Type. Apply the latest Supabase migration and check database permissions. ${updateError.message}`);
+      return;
+    }
+    setEditingBranchId(null);
+    setEditingBranchType('');
+    setMessage(`Branch Type for “${branch.name}” updated. Matching customer records were synchronized.`);
+    await loadBranches();
+  }
+
   async function deleteBranch(branch: Branch) {
-    if (!window.confirm(`Delete “${branch.name}” from the Branch dropdown? Existing customer and call records will be kept.`)) return;
+    if (!window.confirm(`Delete “${branch.name}” from Branch Management? Customer and call records will be kept, but the managed Branch Type will be cleared from matching customers.`)) return;
     setMessage(null);
     setError(null);
     const { error: deleteError } = await supabase.from('branches').delete().eq('id', branch.id);
@@ -111,7 +140,7 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
       <div className="mb-6 flex items-center gap-3">
         <button type="button" onClick={onBack} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Back"><ArrowLeft className="h-4 w-4" /></button>
-        <div><h2 className="text-base font-semibold text-slate-900">Branch Management</h2><p className="text-sm text-slate-500">Admin and supervisors can add or remove Branch Names used by Customer Information.</p></div>
+        <div><h2 className="text-base font-semibold text-slate-900">Branch Management</h2><p className="text-sm text-slate-500">Admin and supervisors can add Branch Names, edit Branch Types, and remove mappings used by Customer Information.</p></div>
       </div>
       {message && <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">{message}</div>}
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{error}</div>}
@@ -120,6 +149,7 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
         <input className={inputCls} value={branchType} onChange={(event) => setBranchType(event.target.value)} placeholder="Add Branch Type" />
         <button type="submit" disabled={saving || !name.trim()} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-4 w-4" />Add</button>
       </form>
+      <p className="mt-2 text-xs text-slate-500">Branch Type is managed here and synchronized automatically to customer records with the matching Branch Name.</p>
       <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/50 p-4">
         <p className="mr-auto text-sm text-slate-600">Import many Branch Names from Excel</p>
         <button type="button" onClick={downloadTemplate} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" />Template</button>
@@ -129,7 +159,24 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
         <div>
           <div className="mt-5 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3"><span className="text-sm font-semibold text-teal-900">Total Branches</span><span className="rounded-full bg-teal-700 px-3 py-1 text-sm font-bold text-white">{branches.length}</span></div>
           <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
-          {branches.map((branch) => <div key={branch.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700"><span className="flex items-center gap-2"><Building2 className="h-4 w-4 text-teal-700" /><span><span className="block">{branch.name}</span>{branch.branch_type && <span className="block text-xs text-slate-400">{branch.branch_type}</span>}</span></span><button type="button" onClick={() => void deleteBranch(branch)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>)}
+          {branches.map((branch) => (
+            <div key={branch.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700">
+              <span className="flex min-w-40 items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-teal-700" /><span className="block break-words">{branch.name}</span></span>
+              {editingBranchId === branch.id ? (
+                <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                  <input className={`${inputCls} min-w-40 flex-1`} value={editingBranchType} onChange={(event) => setEditingBranchType(event.target.value)} placeholder="Branch Type (blank to clear)" aria-label={`Branch Type for ${branch.name}`} />
+                  <button type="button" onClick={() => void saveBranchType(branch)} disabled={updatingBranchType} className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"><Check className="h-3.5 w-3.5" />Save</button>
+                  <button type="button" onClick={() => { setEditingBranchId(null); setEditingBranchType(''); }} disabled={updatingBranchType} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"><X className="h-3.5 w-3.5" />Cancel</button>
+                </div>
+              ) : (
+                <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                  <span className="mr-auto text-xs text-slate-500">{branch.branch_type || 'No Branch Type set'}</span>
+                  <button type="button" onClick={() => startEditingBranchType(branch)} className="inline-flex items-center gap-1 rounded-lg border border-teal-200 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"><Pencil className="h-3.5 w-3.5" />Edit Type</button>
+                  <button type="button" onClick={() => void deleteBranch(branch)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Delete</button>
+                </div>
+              )}
+            </div>
+          ))}
           {!branches.length && <p className="px-4 py-4 text-sm text-slate-500">No Branch Names yet.</p>}
           </div>
         </div>

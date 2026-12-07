@@ -23,10 +23,9 @@ type CustomerRow = {
   detail_address: string;
   village: string;
   branch_name: string;
-  branch_type: string;
 };
 
-const fields: Array<keyof CustomerRow> = ['phone', 'customer_name', 'client_id', 'nrc_no', 'detail_address', 'village', 'branch_name', 'branch_type'];
+const fields: Array<keyof CustomerRow> = ['phone', 'customer_name', 'client_id', 'nrc_no', 'detail_address', 'village', 'branch_name'];
 const aliases: Record<keyof CustomerRow, string[]> = {
   phone: ['phone', 'phone no', 'phone number', 'customer ph no', 'cuastomer ph no', 'ph no', 'mobile', 'ဖုန်း', 'ဖုန်းနံပါတ်'],
   customer_name: ['customer name', 'name', 'customer', 'အမည်'],
@@ -35,14 +34,13 @@ const aliases: Record<keyof CustomerRow, string[]> = {
   detail_address: ['detail address', 'address', 'adress', 'လိပ်စာ'],
   village: ['village', 'ရပ်ကွက်', 'ကျေးရွာ'],
   branch_name: ['branch name', 'branch', 'ဘဏ်ခွဲ'],
-  branch_type: ['branch type', 'type', 'ဘဏ်ခွဲအမျိုးအစား'],
 };
 
-const emptyRow = (): CustomerRow => ({ phone: '', customer_name: '', client_id: '', nrc_no: '', detail_address: '', village: '', branch_name: '', branch_type: '' });
+const emptyRow = (): CustomerRow => ({ phone: '', customer_name: '', client_id: '', nrc_no: '', detail_address: '', village: '', branch_name: '' });
 const normalizeHeader = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
 const textValue = (value: unknown) => value === null || value === undefined ? '' : String(value).trim();
 function makeTemplate() {
-  const worksheet = XLSX.utils.json_to_sheet([{ 'Phone No': '95057907', 'Customer Name': 'Example Customer', 'Client ID': 'C-0001', 'NRC No': '', 'Detail Address': '', Village: '', 'Branch Name': '', 'Branch Type': '' }]);
+  const worksheet = XLSX.utils.json_to_sheet([{ 'Phone No': '95057907', 'Customer Name': 'Example Customer', 'Client ID': 'C-0001', 'NRC No': '', 'Detail Address': '', Village: '', 'Branch Name': '' }]);
   worksheet['!cols'] = fields.map(() => ({ wch: 22 }));
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Customers');
@@ -112,6 +110,25 @@ export default function CustomerImport({ onBack, onOpenHistory, onImportProgress
     setLoading(true);
     setMessage(null);
     setError(null);
+
+    const { data: managedBranches, error: branchesError } = await supabase.from('branches').select('name');
+    if (branchesError || !managedBranches) {
+      setError(`Could not verify Branch Names against Branch Management. ${branchesError?.message ?? ''}`.trim());
+      setLoading(false);
+      return;
+    }
+    const managedBranchNames = new Set(managedBranches.map((branch) => String(branch.name).trim().toLowerCase()));
+    const unmatchedBranchNames = Array.from(new Set(rows
+      .map((row) => row.branch_name.trim())
+      .filter((branchName) => branchName && !managedBranchNames.has(branchName.toLowerCase()))));
+    if (unmatchedBranchNames.length > 0) {
+      const shownNames = unmatchedBranchNames.slice(0, 10).join(', ');
+      const extraCount = unmatchedBranchNames.length > 10 ? `, and ${unmatchedBranchNames.length - 10} more` : '';
+      setError(`Add these Branch Names to Branch Management before importing so Branch Type can be matched: ${shownNames}${extraCount}.`);
+      setLoading(false);
+      return;
+    }
+
     let imported = 0;
     const startedAt = new Date().toISOString();
     const progress: ImportProgress = {
@@ -204,7 +221,7 @@ export default function CustomerImport({ onBack, onOpenHistory, onImportProgress
       <div className="rounded-xl border border-dashed border-teal-300 bg-teal-50/50 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-slate-800">Excel file</p><p className="mt-1 text-sm text-slate-500">{fileName || 'Choose .xlsx or .xls file'}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={makeTemplate} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-4 w-4" />Download Template</button><label className={`inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2.5 text-sm font-semibold text-white ${isImporting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-teal-800'}`}><FileUp className="h-4 w-4" />Choose Excel<input type="file" accept=".xlsx,.xls" disabled={isImporting} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readFile(file); event.target.value = ''; }} /></label></div></div>
       </div>
-      <div className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="font-semibold text-slate-900">Excel columns</h3><p className="mt-1 text-sm text-slate-500">Use: Phone No, Customer Name, Client, NRC, Adress, Branch Name, Village. Phone No must be a Myanmar mobile number with 8 to 10 digits in canonical format, such as 95057907 or 979556238.</p></div>
+      <div className="mt-5 rounded-xl border border-slate-200 p-4"><h3 className="font-semibold text-slate-900">Excel columns</h3><p className="mt-1 text-sm text-slate-500">Use: Phone No, Customer Name, Client, NRC, Adress, Branch Name, Village. Branch Type is matched automatically from Branch Management using Branch Name, so any Branch Type column in this file is ignored. Phone No must be a Myanmar mobile number with 8 to 10 digits in canonical format, such as 95057907 or 979556238.</p></div>
       {errors.length > 0 && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4"><p className="text-sm font-semibold text-rose-900">Invalid rows ({errors.length}) — import is blocked</p><ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5 text-xs text-rose-800">{errors.slice(0, 50).map((item) => <li key={item}>{item}</li>)}</ul></div>}
       {rows.length > 0 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4"><p className="text-sm font-semibold text-teal-900">{rows.length} valid row{rows.length === 1 ? '' : 's'} ready to import</p><button type="button" onClick={() => void importRows()} disabled={loading || isImporting} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{loading || isImporting ? 'Importing...' : 'Import to Database'}</button></div>}
     </section>
