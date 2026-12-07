@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, ChevronDown, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
+import { ArrowLeft, Building2, ChevronDown, ClipboardList, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
@@ -8,7 +8,8 @@ import CallHistory from '@/components/CallHistory';
 import CallReport from '@/components/CallReport';
 import OptionManagement from '@/components/OptionManagement';
 import BranchManagement from '@/components/BranchManagement';
-import CustomerImport from '@/components/CustomerImport';
+import CustomerImport, { type ImportProgress } from '@/components/CustomerImport';
+import CustomerImportHistory from '@/components/CustomerImportHistory';
 import CustomerExport from '@/components/CustomerExport';
 import PasswordResetPage from '@/components/PasswordResetPage';
 import { getMyanmarPhoneError, normalizeMyanmarPhone } from '@/lib/phone';
@@ -25,7 +26,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'branches' | 'import' | 'export';
+type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'branches' | 'import' | 'import-history' | 'export';
 
 interface CallDraft {
   phone: string;
@@ -87,7 +88,7 @@ function readCallDraft(userId: string): CallDraft {
       callReason: asText(parsed.callReason),
       customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'branches' || parsed.view === 'import' || parsed.view === 'export' ? parsed.view : 'calls',
+      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'branches' || parsed.view === 'import' || parsed.view === 'import-history' || parsed.view === 'export' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -190,6 +191,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState(false);
   const [view, setView] = useState<CallView>(initialDraft.view);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [options, setOptions] = useState<{ call_type: CallOption[]; call_reason: CallOption[] }>({
@@ -385,6 +387,11 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
 
   const isNewCustomer = lookupState === 'notfound';
   const canReport = role === 'admin' || role === 'supervisor';
+  const importPercent = importProgress
+    ? importProgress.status === 'completed'
+      ? 100
+      : Math.floor((importProgress.importedRows / Math.max(importProgress.totalRows, 1)) * 100)
+    : 0;
 
   function navigate(nextView: CallView) {
     setView(nextView);
@@ -410,6 +417,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             <div className="hidden items-center gap-1 rounded-xl bg-teal-900/30 p-1 sm:flex">
               <button type="button" onClick={() => navigate('calls')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">Home</button>
               <button type="button" onClick={() => navigate('history')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">History</button>
+              {canReport && <button type="button" onClick={() => navigate('import-history')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"><ClipboardList className="h-4 w-4" />Import History</button>}
               {canReport && <button type="button" onClick={() => navigate('report')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"><FileSpreadsheet className="h-4 w-4" />Report</button>}
               <div className="relative">
                 <button type="button" onClick={() => setSettingsOpen((open) => !open)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 ${settingsOpen ? 'bg-white/15' : ''}`}><Settings className="h-4 w-4" />Settings</button>
@@ -432,6 +440,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
                 <div className="mb-1 flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900"><UserCircle2 className="h-4 w-4" /><span className="truncate">{userName}</span></div>
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
+                {canReport && <button type="button" onClick={() => navigate('import-history')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><ClipboardList className="h-4 w-4 text-teal-700" />Import History</button>}
                 {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
                 {canReport && <div className="my-1 border-t border-slate-100 pt-1"><p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Settings</p><button type="button" onClick={() => navigate('options')} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="block text-xs font-normal text-slate-500">Manage call types and reasons</span></span></button><button type="button" onClick={() => navigate('branches')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-100 text-teal-700"><Building2 className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Branch Management</span><span className="block text-xs font-normal text-slate-500">Manage Branch Name values</span></span></button><button type="button" onClick={() => navigate('import')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileSpreadsheet className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Import Customers</span><span className="block text-xs font-normal text-slate-500">Upload customer data from Excel</span></span></button><button type="button" onClick={() => navigate('export')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-emerald-100 hover:bg-emerald-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><Download className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Export Customers</span><span className="block text-xs font-normal text-slate-500">Download customer data from Excel</span></span></button>{role === 'admin' && <button type="button" onClick={() => navigate('users')} className="mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left hover:border-indigo-100 hover:bg-indigo-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Users className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">User Management</span><span className="block text-xs font-normal text-slate-500">Manage accounts and access roles</span></span></button>}</div>}
                 <button type="button" onClick={() => void onSignOut()} className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-slate-100 px-4 py-3 pt-4 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-4 w-4" />Logout</button>
@@ -454,7 +463,9 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         {view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
         ) : view === 'import' && canReport ? (
-          <CustomerImport onBack={() => setView('calls')} />
+          <CustomerImport onBack={() => setView('calls')} onOpenHistory={() => setView('import-history')} onImportProgress={setImportProgress} isImporting={importProgress?.status === 'running'} userEmail={userEmail} userId={userId} />
+        ) : view === 'import-history' && canReport ? (
+          <CustomerImportHistory onBack={() => setView('import')} />
         ) : view === 'export' && canReport ? (
           <CustomerExport onBack={() => setView('calls')} />
         ) : view === 'options' && canReport ? (
@@ -546,6 +557,23 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           </>
         )}
       </main>
+      {importProgress && (
+        <aside className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-lg rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[28rem]" role="status" aria-live="polite">
+          <div className="flex items-start gap-3">
+            <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${importProgress.status === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-teal-100 text-teal-700'}`}><ClipboardList className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-slate-900">{importProgress.status === 'running' ? 'Customer import in progress' : importProgress.status === 'completed' ? 'Customer import complete' : 'Customer import stopped'}</p>
+              <p className="truncate text-xs text-slate-500" title={importProgress.fileName}>{importProgress.fileName}</p>
+            </div>
+            {importProgress.status !== 'running' && <button type="button" onClick={() => setImportProgress(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Dismiss import status"><X className="h-4 w-4" /></button>}
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Customer import progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={importPercent}>
+            <div className={`h-full rounded-full transition-all duration-300 ${importProgress.status === 'failed' ? 'bg-rose-500' : 'bg-teal-600'}`} style={{ width: `${importPercent}%` }} />
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs text-slate-600"><span>{importProgress.importedRows.toLocaleString()} / {importProgress.totalRows.toLocaleString()} rows</span><span className="font-semibold">{importProgress.status === 'failed' ? `${importPercent}% · stopped` : `${importPercent}%`}</span></div>
+          {importProgress.error && <p className="mt-2 text-xs text-rose-700">{importProgress.error}</p>}
+        </aside>
+      )}
     </div>
   );
 }
