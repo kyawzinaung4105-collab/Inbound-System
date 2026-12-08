@@ -177,34 +177,17 @@ export default function CallHistory({
       branch_type: editValues.branch_type.trim() || null,
       updated_at: new Date().toISOString(),
     };
-    const originalPhone = normalizeMyanmarPhone(getCustomer(editing)?.phone ?? '');
-    let customerId = editing.customer_id;
-    let createdNewCustomer = false;
-    if (phone !== originalPhone) {
-      const { data: newCustomer, error: insertError } = await supabase
-        .from('customers')
-        .insert(customerValues)
-        .select('id')
-        .single();
-      if (insertError || !newCustomer) {
-        setSaving(false);
-        setMessage(insertError?.code === '23505'
-          ? 'This new phone number already exists in the customer database. Use that customer record or enter another phone number.'
-          : `Could not create the new customer record. ${insertError?.message ?? 'Unknown error.'}`);
-        return;
-      }
-      customerId = newCustomer.id;
-      createdNewCustomer = true;
-    } else {
-      const { error: customerError } = await supabase
-        .from('customers')
-        .update(customerValues)
-        .eq('id', editing.customer_id);
-      if (customerError) {
-        setSaving(false);
-        setMessage(`Could not update customer information. ${customerError.message}`);
-        return;
-      }
+    const customerId = editing.customer_id;
+    const { error: customerError } = await supabase
+      .from('customers')
+      .update(customerValues)
+      .eq('id', customerId);
+    if (customerError) {
+      setSaving(false);
+      setMessage(customerError.code === '23505'
+        ? 'This Client ID or Customer Name is already assigned to another customer.'
+        : `Could not update customer information. ${customerError.message}`);
+      return;
     }
     const { error: updateError } = await supabase
       .from('call_logs')
@@ -229,9 +212,7 @@ export default function CallHistory({
     }
 
     setEditing(null);
-    setMessage(createdNewCustomer
-      ? 'Record updated with a new customer phone. The original customer record was kept unchanged.'
-      : 'Record updated.');
+    setMessage('Record updated.');
     await loadHistory(filter);
   }
 

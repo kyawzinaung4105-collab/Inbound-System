@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Building2, ChevronDown, ClipboardList, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
-import { supabase, type AppRole, type CallOption } from '@/lib/supabase';
+import { supabase, type AppRole, type CallOption, type Customer } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
@@ -75,7 +75,9 @@ function readCallDraft(userId: string): CallDraft {
 
     return {
       phone: asText(parsed.phone),
-      lookupState: parsed.lookupState === 'found' || parsed.lookupState === 'notfound' ? parsed.lookupState : 'idle',
+      lookupState: parsed.lookupState === 'found' && typeof parsed.customerId !== 'string'
+        ? 'idle'
+        : parsed.lookupState === 'found' || parsed.lookupState === 'notfound' ? parsed.lookupState : 'idle',
       customerId: typeof parsed.customerId === 'string' ? parsed.customerId : null,
       details: {
         customer_name: asText(savedDetails.customer_name),
@@ -184,6 +186,8 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [lookupState, setLookupState] = useState<LookupState>(initialDraft.lookupState);
   const [customerId, setCustomerId] = useState<string | null>(initialDraft.customerId);
+  const [matchingCustomers, setMatchingCustomers] = useState<Customer[]>([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [details, setDetails] = useState(initialDraft.details);
   const [callType, setCallType] = useState(initialDraft.callType);
   const [callReason, setCallReason] = useState(initialDraft.callReason);
@@ -347,7 +351,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   useEffect(() => {
     const draft: CallDraft = {
       phone,
-      lookupState,
+      lookupState: lookupState === 'found' && !customerId ? 'idle' : lookupState,
       customerId,
       details,
       callType,
@@ -370,38 +374,63 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     }
   }, [initialDraft.scrollY]);
 
+  function handlePhoneInputChange(value: string) {
+    setPhone(value);
+    setPhoneError(null);
+    setSaveError(null);
+    setLookupState('idle');
+    setMatchingCustomers([]);
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCallType('');
+    setCallReason('');
+    setCustomerType('New');
+    setRemark('');
+  }
+
   async function handleLookup() {
     const digits = normalizeMyanmarPhone(phone);
     const validationError = getMyanmarPhoneError(phone);
     if (validationError) {
       setPhoneError(validationError);
       setLookupState('idle');
+      setMatchingCustomers([]);
       return;
     }
     setPhoneError(null);
     setPhone(digits);
     setSavedMsg(false);
     setSaveError(null);
-    const { data, error } = await supabase.from('customers').select('*').eq('phone', digits).maybeSingle();
+    setLookupState('idle');
+    setMatchingCustomers([]);
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCallType('');
+    setCallReason('');
+    setCustomerType('New');
+    setRemark('');
+    setLookupLoading(true);
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*')
+      .eq('phone', digits)
+      .order('customer_name', { ascending: true })
+      .order('client_id', { ascending: true });
+    setLookupLoading(false);
     if (error) {
-      setLookupState('notfound');
+      setLookupState('idle');
+      setPhoneError(`Could not search customer records. ${error.message}`);
       return;
     }
-    if (data) {
-      const matchingBranch = branches.find((branch) => branch.name.toLowerCase() === String(data.branch_name ?? '').trim().toLowerCase());
-      setCustomerId(data.id);
+    const customers = (data ?? []) as Customer[];
+    if (customers.length > 0) {
+      setMatchingCustomers(customers);
+      setCustomerId(null);
+      setDetails({ ...emptyCustomer });
       setCustomerType('Old');
-      setDetails({
-        customer_name: data.customer_name ?? '',
-        client_id: data.client_id ?? '',
-        nrc_no: data.nrc_no ?? '',
-        detail_address: data.detail_address ?? '',
-        village: data.village ?? '',
-        branch_name: data.branch_name ?? '',
-        branch_type: data.branch_type ?? matchingBranch?.branch_type ?? '',
-      });
       setLookupState('found');
     } else {
+      setMatchingCustomers([]);
       setCustomerId(null);
       setCustomerType('New');
       setDetails(emptyCustomer);
@@ -409,9 +438,60 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     }
   }
 
+  function handleSelectCustomer(customer: Customer) {
+    const matchingBranch = branches.find((branch) => branch.name.toLowerCase() === String(customer.branch_name ?? '').trim().toLowerCase());
+    setCustomerId(customer.id);
+    setCustomerType('Old');
+    setDetails({
+      customer_name: customer.customer_name ?? '',
+      client_id: customer.client_id ?? '',
+      nrc_no: customer.nrc_no ?? '',
+      detail_address: customer.detail_address ?? '',
+      village: customer.village ?? '',
+      branch_name: customer.branch_name ?? '',
+      branch_type: customer.branch_type ?? matchingBranch?.branch_type ?? '',
+    });
+    setCallType('');
+    setCallReason('');
+    setRemark('');
+    setLookupState('found');
+  }
+
+  function handleChooseDifferentCustomer() {
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCallType('');
+    setCallReason('');
+    setRemark('');
+    setSaveError(null);
+  }
+
+  function handleStartAdditionalCustomer() {
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCustomerType('New');
+    setCallType('');
+    setCallReason('');
+    setRemark('');
+    setSaveError(null);
+    setLookupState('notfound');
+  }
+
+  function handleBackToCustomerMatches() {
+    setCustomerId(null);
+    setDetails({ ...emptyCustomer });
+    setCustomerType('Old');
+    setCallType('');
+    setCallReason('');
+    setRemark('');
+    setSaveError(null);
+    setLookupState('found');
+  }
+
   function handleBackToPhone() {
     setLookupState('idle');
     setPhoneError(null);
+    setMatchingCustomers([]);
     setCustomerId(null);
     setDetails({ ...emptyCustomer });
     setCallType('');
@@ -429,6 +509,14 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       setSaveError(null);
       return;
     }
+    if (lookupState === 'idle') {
+      setSaveError('Search the phone number before saving the call.');
+      return;
+    }
+    if (lookupState === 'found' && !customerId) {
+      setSaveError('Select the correct customer for this phone number before saving.');
+      return;
+    }
     if (!callType || !callReason) {
       setSaveError('Please choose Call Type and Call Reason.');
       return;
@@ -436,26 +524,39 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     setSaving(true);
     setSaveError(null);
 
+    const customerValues = {
+      customer_name: details.customer_name.trim() || null,
+      client_id: details.client_id.trim() || null,
+      nrc_no: details.nrc_no.trim() || null,
+      detail_address: details.detail_address.trim() || null,
+      village: details.village.trim() || null,
+      branch_name: details.branch_name.trim() || null,
+      branch_type: details.branch_type.trim() || null,
+    };
     let savedCustomerId = customerId;
     if (savedCustomerId) {
       const { error } = await supabase
         .from('customers')
-        .update({ ...details, updated_at: new Date().toISOString() })
+        .update({ ...customerValues, updated_at: new Date().toISOString() })
         .eq('id', savedCustomerId);
       if (error) {
         setSaving(false);
-        setSaveError('Could not update customer details.');
+        setSaveError(error.code === '23505'
+          ? 'This Client ID or Customer Name is already assigned to another customer.'
+          : `Could not update customer details. ${error.message}`);
         return;
       }
     } else {
       const { data, error } = await supabase
         .from('customers')
-        .upsert({ phone: normalizedPhone, ...details, updated_at: new Date().toISOString() }, { onConflict: 'phone' })
+        .insert({ phone: normalizedPhone, ...customerValues, updated_at: new Date().toISOString() })
         .select()
         .single();
       if (error || !data) {
         setSaving(false);
-        setSaveError('Could not save customer details.');
+        setSaveError(error?.code === '23505'
+          ? 'This Client ID or Customer Name is already assigned to another customer.'
+          : `Could not save customer details. ${error?.message ?? ''}`.trim());
         return;
       }
       savedCustomerId = data.id;
@@ -471,9 +572,9 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       remark: remark || null,
       creator_name: userEmail || null,
       phone_snapshot: normalizedPhone,
-      customer_name_snapshot: details.customer_name.trim() || null,
-      branch_name_snapshot: details.branch_name.trim() || null,
-      branch_type_snapshot: details.branch_type.trim() || null,
+      customer_name_snapshot: customerValues.customer_name,
+      branch_name_snapshot: customerValues.branch_name,
+      branch_type_snapshot: customerValues.branch_type,
     });
     setSaving(false);
     if (logError) {
@@ -487,6 +588,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
     setRemark('');
     setPhone('');
     setCustomerId(null);
+    setMatchingCustomers([]);
     setDetails({ ...emptyCustomer });
     setLookupState('idle');
     setSavedMsg(true);
@@ -621,10 +723,10 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         )}
         <section className="rounded-2xl bg-white p-7 shadow-sm ring-1 ring-slate-200 sm:p-9">
           <h2 className="text-base font-semibold text-slate-900">Customer Phone Number</h2>
-          <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number. If they called before, their details appear automatically.</p>
+          <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number to find all customer profiles registered to it.</p>
           <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void handleLookup(); }}>
-            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(null); }} placeholder="Enter Phone No (e.g. 95057907 or 979556238)" inputMode="tel" />
-            <button type="submit" className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98]">Search</button>
+            <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => handlePhoneInputChange(event.target.value)} disabled={lookupLoading} placeholder="Enter Phone No (e.g. 95057907 or 979556238)" inputMode="tel" />
+            <button type="submit" disabled={lookupLoading} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{lookupLoading ? 'Searching…' : 'Search'}</button>
           </form>
           {phoneError && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{phoneError}</p>}
         </section>
@@ -633,11 +735,33 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
             <div className="mb-5 flex flex-wrap items-center gap-2.5">
               <UserCircle2 className={`h-5 w-5 ${isNewCustomer ? 'text-amber-600' : 'text-teal-700'}`} />
-              <h2 className="flex-1 text-base font-semibold text-slate-900">{isNewCustomer ? 'New customer' : 'Returning customer'}</h2>
-              {isNewCustomer && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Please fill in the details below</span>}
+              <h2 className="flex-1 text-base font-semibold text-slate-900">{isNewCustomer ? matchingCustomers.length > 0 ? 'Add another customer with this phone' : 'New customer' : customerId ? 'Selected customer' : 'Customers found for this phone'}</h2>
+              {isNewCustomer && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{matchingCustomers.length > 0 ? 'Fill in this new client’s details' : 'No existing profile found — fill in the details below'}</span>}
+              {customerId && matchingCustomers.length > 1 && <button type="button" onClick={handleChooseDifferentCustomer} className="text-xs font-semibold text-teal-700 hover:text-teal-900">Choose a different client</button>}
+              {isNewCustomer && matchingCustomers.length > 0 && <button type="button" onClick={handleBackToCustomerMatches} className="text-xs font-semibold text-teal-700 hover:text-teal-900">Back to matching clients</button>}
               <button type="button" onClick={handleBackToPhone} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400 bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900 shadow-sm hover:bg-amber-200 hover:shadow-md disabled:opacity-60"><ArrowLeft className="h-3.5 w-3.5" />Back to Phone Number</button>
             </div>
 
+            {lookupState === 'found' && !customerId && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">Found {matchingCustomers.length} customer {matchingCustomers.length === 1 ? 'profile' : 'profiles'}. Select the correct client to continue.</p>
+                <div className="grid gap-2">
+                  {matchingCustomers.map((customer) => (
+                    <button type="button" key={customer.id} onClick={() => handleSelectCustomer(customer)} className="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-400 hover:bg-teal-50/60 focus:outline-none focus:ring-2 focus:ring-teal-500/40">
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-slate-900">{customer.customer_name || 'Name not provided'}</span>
+                        <span className="mt-1 block text-sm text-slate-600">Client ID: {customer.client_id || 'Not provided'}</span>
+                        {customer.branch_name && <span className="mt-0.5 block text-xs text-slate-500">{customer.branch_name}</span>}
+                      </span>
+                      <span className="shrink-0 rounded-lg bg-teal-100 px-3 py-2 text-xs font-semibold text-teal-800">Select</span>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={handleStartAdditionalCustomer} className="w-full rounded-xl border border-dashed border-teal-400 bg-teal-50/60 p-4 text-sm font-semibold text-teal-800 transition hover:bg-teal-100">+ Add another customer with this phone number</button>
+              </div>
+            )}
+
+            {(isNewCustomer || Boolean(customerId)) && <>
             <CustomerForm mode={isNewCustomer ? 'new' : 'existing'} values={details} branches={branches} onChange={(field, value) => setDetails((current) => ({ ...current, [field]: value }))} />
 
             <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -680,8 +804,9 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             {saveError && <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{saveError}</div>}
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button type="button" disabled={saving} onClick={() => void handleSave()} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{saving ? 'Saving...' : 'Save & New Customer'}</button>
+              <button type="button" disabled={saving} onClick={() => void handleSave()} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{saving ? 'Saving...' : 'Save Call'}</button>
             </div>
+            </>}
           </section>
         )}
           </>
