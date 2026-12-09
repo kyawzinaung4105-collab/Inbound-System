@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Search, Trash2 } from 'lucide-react';
+import RecordPagination from '@/components/RecordPagination';
 import { supabase, type CallOption } from '@/lib/supabase';
 
 type OptionCategory = 'call_type' | 'call_reason';
@@ -14,6 +15,9 @@ const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2
 export default function OptionManagement({ onBack }: { onBack: () => void }) {
   const [options, setOptions] = useState<Record<OptionCategory, CallOption[]>>({ call_type: [], call_reason: [] });
   const [values, setValues] = useState<Record<OptionCategory, string>>({ call_type: '', call_reason: '' });
+  const [search, setSearch] = useState<Record<OptionCategory, string>>({ call_type: '', call_reason: '' });
+  const [page, setPage] = useState<Record<OptionCategory, number>>({ call_type: 1, call_reason: 1 });
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<OptionCategory | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -28,6 +32,7 @@ export default function OptionManagement({ onBack }: { onBack: () => void }) {
         call_type: (data ?? []).filter((option) => option.category === 'call_type') as CallOption[],
         call_reason: (data ?? []).filter((option) => option.category === 'call_reason') as CallOption[],
       });
+      setPage({ call_type: 1, call_reason: 1 });
     }
     setLoading(false);
   }
@@ -69,6 +74,10 @@ export default function OptionManagement({ onBack }: { onBack: () => void }) {
   }
 
   function renderGroup(category: OptionCategory) {
+    const filteredOptions = options[category].filter((option) => option.label.toLowerCase().includes(search[category].trim().toLowerCase()));
+    const currentPage = page[category];
+    const pageOptions = filteredOptions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
     return (
       <div className="rounded-xl border border-slate-200 p-4">
         <h3 className="font-semibold text-slate-900">{categoryLabels[category]}</h3>
@@ -76,14 +85,27 @@ export default function OptionManagement({ onBack }: { onBack: () => void }) {
           <input className={inputCls} value={values[category]} onChange={(event) => setValues((current) => ({ ...current, [category]: event.target.value }))} placeholder={`Add ${categoryLabels[category].toLowerCase()}`} />
           <button type="submit" disabled={saving === category || !values[category].trim()} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-4 w-4" />Add</button>
         </form>
+        <label className="relative mt-3 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input className={`${inputCls} pl-9`} type="search" value={search[category]} onChange={(event) => {
+            const value = event.target.value;
+            setSearch((current) => ({ ...current, [category]: value }));
+            setPage((current) => ({ ...current, [category]: 1 }));
+          }} placeholder={`Search ${categoryLabels[category].toLowerCase()}`} aria-label={`Search ${categoryLabels[category]}`} />
+        </label>
+        <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+          <span>{filteredOptions.length} {categoryLabels[category].toLowerCase()} option{filteredOptions.length === 1 ? '' : 's'}</span>
+        </div>
+        {filteredOptions.length > 0 && <div className="mt-2"><RecordPagination page={currentPage} pageSize={pageSize} total={filteredOptions.length} onPageChange={(nextPage) => setPage((current) => ({ ...current, [category]: nextPage }))} onPageSizeChange={(size) => { setPageSize(size); setPage({ call_type: 1, call_reason: 1 }); }} /></div>}
         <div className="mt-4 divide-y divide-slate-100">
-          {options[category].map((option) => (
+          {pageOptions.map((option) => (
             <div key={option.id} className="flex items-center justify-between gap-3 py-3 text-sm text-slate-700">
               <span>{option.label}</span>
               <button type="button" onClick={() => void deleteOption(option)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" />Delete</button>
             </div>
           ))}
           {!options[category].length && <p className="py-3 text-sm text-slate-500">No options yet.</p>}
+          {options[category].length > 0 && !filteredOptions.length && <p className="py-3 text-sm text-slate-500">No matching options.</p>}
         </div>
       </div>
     );

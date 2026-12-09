@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Check, Download, FileUp, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Building2, Check, Download, FileUp, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import RecordPagination from '@/components/RecordPagination';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,8 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [search, setSearch] = useState('');
+  const [branchTypeFilter, setBranchTypeFilter] = useState('');
   const [name, setName] = useState('');
   const [branchType, setBranchType] = useState('');
   const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
@@ -25,6 +27,25 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
   const [updatingBranchType, setUpdatingBranchType] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const branchTypeCounts = new Map<string, { label: string; count: number }>();
+  for (const branch of branches) {
+    const label = branch.branch_type?.trim() || 'No Branch Type';
+    const key = branch.branch_type?.trim() ? `type:${label.toLowerCase()}` : 'no-type';
+    const existing = branchTypeCounts.get(key);
+    if (existing) existing.count += 1;
+    else branchTypeCounts.set(key, { label, count: 1 });
+  }
+  const sortedBranchTypeCounts = [...branchTypeCounts.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label));
+  const visibleBranches = branches.filter((branch) => {
+    const normalizedSearch = search.trim().toLowerCase();
+    const matchesSearch = !normalizedSearch
+      || branch.name.toLowerCase().includes(normalizedSearch)
+      || (branch.branch_type ?? '').toLowerCase().includes(normalizedSearch);
+    const type = branch.branch_type?.trim();
+    const typeKey = type ? `type:${type.toLowerCase()}` : 'no-type';
+    return matchesSearch && (!branchTypeFilter || typeKey === branchTypeFilter);
+  });
 
   async function loadBranches() {
     setLoading(true);
@@ -162,9 +183,31 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
       {loading ? <p className="mt-5 text-sm text-slate-500">Loading branches...</p> : (
         <div>
           <div className="mt-5 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3"><span className="text-sm font-semibold text-teal-900">Total Branches</span><span className="rounded-full bg-teal-700 px-3 py-1 text-sm font-bold text-white">{branches.length}</span></div>
-          {branches.length > 0 && <div className="mt-3"><RecordPagination page={page} pageSize={pageSize} total={branches.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>}
-          <div className={`divide-y divide-slate-100 border border-slate-200 ${branches.length ? 'rounded-b-xl' : 'rounded-xl'}`}>
-          {branches.slice((page - 1) * pageSize, page * pageSize).map((branch) => (
+          {sortedBranchTypeCounts.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 text-sm font-semibold text-slate-700">Branches by Type</p>
+              <div className="flex flex-wrap gap-2">
+                {sortedBranchTypeCounts.map(([key, group]) => (
+                  <span key={key} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    <span className="font-medium">{group.label}</span><span className="ml-2 text-slate-500">{group.count} branch{group.count === 1 ? '' : 'es'}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input className={`${inputCls} pl-9`} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search Branch Name or Type" aria-label="Search Branch Name or Type" />
+            </label>
+            <select className={inputCls} value={branchTypeFilter} onChange={(event) => { setBranchTypeFilter(event.target.value); setPage(1); }} aria-label="Filter by Branch Type">
+              <option value="">All Branch Types</option>
+              {sortedBranchTypeCounts.map(([key, group]) => <option key={key} value={key}>{group.label} ({group.count} branch{group.count === 1 ? '' : 'es'})</option>)}
+            </select>
+          </div>
+          {visibleBranches.length > 0 && <div className="mt-3"><RecordPagination page={page} pageSize={pageSize} total={visibleBranches.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>}
+          <div className={`mt-3 divide-y divide-slate-100 border border-slate-200 ${visibleBranches.length ? 'rounded-b-xl' : 'rounded-xl'}`}>
+          {visibleBranches.slice((page - 1) * pageSize, page * pageSize).map((branch) => (
             <div key={branch.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700">
               <span className="flex min-w-40 items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-teal-700" /><span className="block break-words">{branch.name}</span></span>
               {editingBranchId === branch.id ? (
@@ -183,6 +226,7 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
             </div>
           ))}
           {!branches.length && <p className="px-4 py-4 text-sm text-slate-500">No Branch Names yet.</p>}
+          {branches.length > 0 && !visibleBranches.length && <p className="px-4 py-4 text-sm text-slate-500">No branches match these filters.</p>}
           </div>
         </div>
       )}
