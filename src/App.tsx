@@ -634,28 +634,30 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="bg-teal-800 text-white shadow-lg">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-6 sm:px-8">
+    <div className="min-h-screen bg-slate-100 lg:pl-64">
+      <header className="bg-teal-800 text-white shadow-lg lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:w-64 lg:shadow-xl">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-5 py-6 sm:px-8 lg:h-full lg:max-w-none lg:flex-col lg:items-stretch lg:gap-8 lg:px-5 lg:py-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3 lg:flex-none">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-700 ring-1 ring-teal-600">
             <PhoneCall className="h-6 w-6" />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h1 className="text-lg font-semibold leading-tight">Inbound Call System</h1>
             <p className="text-sm text-teal-200">Call centre record management</p>
           </div>
-          <nav aria-label="Application menu" className="relative">
-            <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg bg-teal-900/40 p-2.5 text-white transition hover:bg-teal-900/70 sm:hidden" aria-label="Open menu">
+          </div>
+          <nav aria-label="Application menu" className="relative lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+            <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg bg-teal-900/40 p-2.5 text-white transition hover:bg-teal-900/70 lg:hidden" aria-label="Open menu">
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <div className="hidden items-center gap-1 rounded-xl bg-teal-900/30 p-1 sm:flex">
-              <button type="button" onClick={() => navigate('calls')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">Home</button>
-              <button type="button" onClick={() => navigate('history')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15">History</button>
-              {canReport && <button type="button" onClick={() => navigate('report')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"><FileSpreadsheet className="h-4 w-4" />Report</button>}
-              <div className="relative">
-                <button type="button" onClick={() => setSettingsOpen((open) => !open)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 ${settingsOpen ? 'bg-white/15' : ''}`}><Settings className="h-4 w-4" />Settings</button>
+            <div className="hidden items-center gap-1 rounded-xl bg-teal-900/30 p-1 lg:flex lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start lg:rounded-xl lg:bg-transparent lg:p-0">
+              <button type="button" onClick={() => navigate('calls')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm">Home</button>
+              <button type="button" onClick={() => navigate('history')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm">History</button>
+              {canReport && <button type="button" onClick={() => navigate('report')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm"><FileSpreadsheet className="h-4 w-4" />Report</button>}
+              <div className="relative lg:w-full">
+                <button type="button" onClick={() => setSettingsOpen((open) => !open)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm ${settingsOpen ? 'bg-white/15' : ''}`}><Settings className="h-4 w-4" />Settings</button>
                 {settingsOpen && (
-                  <div className="absolute right-0 top-12 z-20 w-72 rounded-2xl bg-white p-2 text-slate-700 shadow-xl ring-1 ring-slate-200">
+                  <div className="absolute right-0 top-12 z-20 w-72 rounded-2xl bg-white p-2 text-slate-700 shadow-xl ring-1 ring-slate-200 lg:left-full lg:right-auto lg:top-0 lg:ml-2">
                     <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">System Settings</p>
                     {canReport && <button type="button" onClick={() => navigate('options')} className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><ListFilter className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Dropdown Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage call types and reasons</span></span></button>}
                     {canReport && <button type="button" onClick={() => navigate('branches')} className="group mt-1 flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-teal-100 hover:bg-teal-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-100 text-teal-700"><Building2 className="h-4 w-4" /></span><span><span className="block text-sm font-semibold text-slate-800">Branch Management</span><span className="mt-0.5 block text-xs text-slate-500">Manage Branch Name values</span></span></button>}
@@ -665,11 +667,11 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
                   </div>
                 )}
               </div>
-              <div className="flex max-w-40 items-center gap-1.5 px-2 text-xs font-medium text-teal-100" title={userName}><UserCircle2 className="h-4 w-4 shrink-0" /><span className="truncate">{userName}</span></div>
-              <button type="button" onClick={() => void onSignOut()} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15" title="Logout"><LogOut className="h-4 w-4" />Logout</button>
+              <div className="flex max-w-40 items-center gap-1.5 px-2 text-xs font-medium text-teal-100 lg:mt-auto lg:max-w-full lg:border-t lg:border-teal-700 lg:px-3 lg:pt-4" title={userName}><UserCircle2 className="h-4 w-4 shrink-0" /><span className="truncate">{userName}</span></div>
+              <button type="button" onClick={() => void onSignOut()} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-3 lg:py-3" title="Logout"><LogOut className="h-4 w-4" />Logout</button>
             </div>
             {mobileMenuOpen && (
-              <div className="absolute right-0 top-12 z-20 w-64 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-slate-200 sm:hidden">
+              <div className="absolute right-0 top-12 z-20 w-64 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-slate-200 lg:hidden">
                 <div className="mb-1 flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900"><UserCircle2 className="h-4 w-4" /><span className="truncate">{userName}</span></div>
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
@@ -682,7 +684,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-[1600px] px-5 py-10 sm:px-8">
         {(initialError || optionsError || branchesError) && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <p className="font-semibold">Some system functions are unavailable.</p>
