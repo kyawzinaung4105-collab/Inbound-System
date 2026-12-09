@@ -542,7 +542,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       if (error) {
         setSaving(false);
         setSaveError(error.code === '23505'
-          ? 'This Client ID or Customer Name is already assigned to another customer.'
+          ? 'This Client ID is already assigned to another customer.'
           : `Could not update customer details. ${error.message}`);
         return;
       }
@@ -555,7 +555,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
       if (error || !data) {
         setSaving(false);
         setSaveError(error?.code === '23505'
-          ? 'This Client ID or Customer Name is already assigned to another customer.'
+          ? 'This Client ID is already assigned to another customer.'
           : `Could not save customer details. ${error?.message ?? ''}`.trim());
         return;
       }

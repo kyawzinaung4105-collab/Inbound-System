@@ -1,26 +1,13 @@
--- Customer phone numbers are not identities: allow repeats. Customer Name and
--- Client ID are identities, compared case-insensitively after trimming. Blank
--- values are intentionally excluded from uniqueness.
+-- Phone numbers and customer names may repeat. Only Client ID is unique,
+-- compared case-insensitively after trimming. Blank values are excluded.
 
--- Detect all conflicting identities before creating either unique index. No
--- customer rows are removed or modified by this migration.
+-- Detect conflicting Client IDs before creating the unique index. No customer
+-- rows are removed or modified by this migration.
 DO $$
 DECLARE
-  name_duplicate_groups bigint;
-  name_extra_rows bigint;
   client_duplicate_groups bigint;
   client_extra_rows bigint;
 BEGIN
-  SELECT count(*), COALESCE(sum(duplicate_count - 1), 0)
-    INTO name_duplicate_groups, name_extra_rows
-  FROM (
-    SELECT count(*) AS duplicate_count
-    FROM public.customers
-    WHERE NULLIF(btrim(customer_name), '') IS NOT NULL
-    GROUP BY lower(btrim(customer_name))
-    HAVING count(*) > 1
-  ) AS duplicate_names;
-
   SELECT count(*), COALESCE(sum(duplicate_count - 1), 0)
     INTO client_duplicate_groups, client_extra_rows
   FROM (
@@ -31,10 +18,9 @@ BEGIN
     HAVING count(*) > 1
   ) AS duplicate_client_ids;
 
-  IF name_duplicate_groups > 0 OR client_duplicate_groups > 0 THEN
+  IF client_duplicate_groups > 0 THEN
     RAISE EXCEPTION
-      'Cannot create customer identity uniqueness indexes: customer_name has % duplicate normalized value group(s) across % extra row(s); client_id has % duplicate normalized value group(s) across % extra row(s). No customer data was deleted; resolve these duplicates and rerun the migration.',
-      name_duplicate_groups, name_extra_rows,
+      'Cannot create Client ID uniqueness index: client_id has % duplicate normalized value group(s) across % extra row(s). No customer data was deleted; resolve duplicate Client IDs and rerun the migration.',
       client_duplicate_groups, client_extra_rows;
   END IF;
 END;
@@ -42,7 +28,7 @@ $$;
 
 -- Remove legacy single-column uniqueness from phone, name, and client_id. The
 -- metadata lookup handles default-generated or custom constraint/index names.
--- Name/client_id are replaced below with normalized, blank-ignoring indexes.
+-- Name uniqueness is intentionally not re-created; only Client ID is unique.
 DO $$
 DECLARE
   target_column record;
@@ -94,10 +80,6 @@ BEGIN
   END LOOP;
 END;
 $$;
-
-CREATE UNIQUE INDEX IF NOT EXISTS customers_customer_name_normalized_uidx
-  ON public.customers (lower(btrim(customer_name)))
-  WHERE NULLIF(btrim(customer_name), '') IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS customers_client_id_normalized_uidx
   ON public.customers (lower(btrim(client_id)))

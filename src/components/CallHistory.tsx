@@ -185,7 +185,7 @@ export default function CallHistory({
     if (customerError) {
       setSaving(false);
       setMessage(customerError.code === '23505'
-        ? 'This Client ID or Customer Name is already assigned to another customer.'
+        ? 'This Client ID is already assigned to another customer.'
         : `Could not update customer information. ${customerError.message}`);
       return;
     }
