@@ -158,17 +158,17 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
 
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
-      <div className="mb-6 flex items-center gap-3">
-        <button type="button" onClick={onBack} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Back to call entry">
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div className="flex-1">
-          <h2 className="text-base font-semibold text-slate-900">Call Report</h2>
-          <p className="text-sm text-slate-500">Search, export, or permanently delete call records for the selected date range. Customer Database is kept.</p>
-        </div>
-      </div>
-
       <div className="sticky top-0 z-20 -mx-5 bg-white/95 px-5 pb-3 pt-2 shadow-sm backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="mb-4 flex items-center gap-3">
+          <button type="button" onClick={onBack} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Back to call entry">
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="flex-1">
+            <h2 className="text-base font-semibold text-slate-900">Call Report</h2>
+            <p className="text-sm text-slate-500">Search, export, or permanently delete call records for the selected date range. Customer Database is kept.</p>
+          </div>
+        </div>
+
         <DateRangeFilters
           filter={filter}
           onChange={setFilter}
