@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, X } from 'lucide-react';
 import DateRangeFilters from '@/components/DateRangeFilters';
-import { fetchCallLogsInRange, type CallLogRow } from '@/lib/callLogs';
+import { fetchCallLogsInRange, getCallOwnerKey, getCallOwnerOptions, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
   getDateRange,
@@ -82,6 +82,8 @@ export default function CallHistory({
   userId: string;
 }) {
   const [records, setRecords] = useState<CallLogRow[]>([]);
+  const [creatorFilter, setCreatorFilter] = useState('');
+  const [creatorFilterLabel, setCreatorFilterLabel] = useState('');
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +106,11 @@ export default function CallHistory({
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const creatorOptions = getCallOwnerOptions(records);
+  const visibleRecords = creatorFilter
+    ? records.filter(record => getCallOwnerKey(record) === creatorFilter)
+    : records;
 
   const loadHistory = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
@@ -244,9 +251,24 @@ export default function CallHistory({
         showAll
       />
 
+      {(role === 'admin' || role === 'supervisor') && (
+        <div className="mt-4 max-w-sm">
+          <label htmlFor="history-creator-filter" className={labelCls}>Filter history by staff</label>
+          <select id="history-creator-filter" value={creatorFilter} onChange={(event) => {
+            const key = event.target.value;
+            setCreatorFilter(key);
+            setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+          }} disabled={!records.length} className={selectCls}>
+            <option value="">All staff</option>
+            {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
+            {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+          </select>
+        </div>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
         <span>{describeDateFilter(filter)}</span>
-        <span>{records.length} record{records.length === 1 ? '' : 's'}</span>
+        <span>{visibleRecords.length} record{visibleRecords.length === 1 ? '' : 's'}{creatorFilterLabel ? ` · ${creatorFilterLabel}` : ''}</span>
       </div>
 
       {message && <p className="mt-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
@@ -341,9 +363,9 @@ export default function CallHistory({
 
       {loading ? (
         <p className="py-8 text-center text-sm text-slate-500">Loading call history...</p>
-      ) : records.length === 0 && !error ? (
+      ) : visibleRecords.length === 0 && !error ? (
         <p className="py-8 text-center text-sm text-slate-500">No calls match this date range.</p>
-      ) : records.length > 0 ? (
+      ) : visibleRecords.length > 0 ? (
         <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
           <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -362,7 +384,7 @@ export default function CallHistory({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {records.map((record) => {
+              {visibleRecords.map((record) => {
                 const customer = getCustomer(record);
                 return (
                   <tr key={record.id} className="align-top text-slate-700">

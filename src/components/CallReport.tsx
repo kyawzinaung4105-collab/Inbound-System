@@ -3,7 +3,7 @@ import { ArrowLeft, Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangeFilters from '@/components/DateRangeFilters';
 import { supabase } from '@/lib/supabase';
-import { fetchCallLogsInRange, type CallLogRow } from '@/lib/callLogs';
+import { fetchCallLogsInRange, getCallOwnerKey, getCallOwnerOptions, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
   getDateRange,
@@ -41,13 +41,21 @@ function displayTimestamp(value: string) {
 export default function CallReport({ onBack }: { onBack: () => void }) {
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [records, setRecords] = useState<CallLogRow[]>([]);
+  const [creatorFilter, setCreatorFilter] = useState('');
+  const [creatorFilterLabel, setCreatorFilterLabel] = useState('');
   const [searchedFilterKey, setSearchedFilterKey] = useState(() => JSON.stringify(initialFilter));
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const filterKey = JSON.stringify(filter);
-  const canDeleteCurrentSearch = searchedFilterKey === filterKey;
+  const creatorOptions = getCallOwnerOptions(records);
+  const selectedOwner = creatorOptions.find(option => option.key === creatorFilter)
+    ?? (creatorFilter ? { key: creatorFilter, label: creatorFilterLabel || 'Selected staff' } : undefined);
+  const visibleRecords = creatorFilter
+    ? records.filter(record => getCallOwnerKey(record) === creatorFilter)
+    : records;
+  const canDeleteCurrentSearch = searchedFilterKey === filterKey && !creatorFilter;
 
   const loadReport = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
@@ -107,9 +115,9 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
   }
 
   function exportReport() {
-    if (!records.length) return;
+    if (!visibleRecords.length) return;
     const headers = ['Customer Ph No', 'Customer Name', 'Branch Name', 'Branch Type', 'Client ID', 'Customer Type', 'Call Type', 'Creator Name', 'Call Reason', 'Created Date (Myanmar)', 'Remark'];
-    const rows = records.map((row) => {
+    const rows = visibleRecords.map((row) => {
       const customer = getCustomer(row);
       return {
         'Customer Ph No': customer?.phone ?? '',
@@ -129,9 +137,17 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     const sheet = XLSX.utils.json_to_sheet(rows, { header: headers });
     sheet['!cols'] = headers.map((header) => ({ wch: Math.max(header.length + 2, 18) }));
     const workbook = XLSX.utils.book_new();
+    const summary = XLSX.utils.aoa_to_sheet([
+      ['Report item', 'Value'],
+      ['Selected user', selectedOwner?.label ?? 'All users'],
+      ['Record count', visibleRecords.length],
+      ['Date range', describeDateFilter(filter)],
+    ]);
+    XLSX.utils.book_append_sheet(workbook, summary, 'Summary');
     XLSX.utils.book_append_sheet(workbook, sheet, 'Call Report');
     const range = getDateRange(filter);
-    XLSX.writeFile(workbook, `inbound-call-report-${range.startDate}-to-${range.endDateExclusive}.xlsx`);
+    const ownerSuffix = selectedOwner ? `-${selectedOwner.label.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}` : '';
+    XLSX.writeFile(workbook, `inbound-call-report${ownerSuffix}-${range.startDate}-to-${range.endDateExclusive}.xlsx`);
   }
 
   return (
@@ -154,18 +170,31 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         searchLabel="Search Report"
       />
 
+      <div className="mt-4 max-w-sm">
+        <label htmlFor="report-creator-filter" className="mb-1.5 block text-sm font-medium text-slate-700">Filter by staff</label>
+        <select id="report-creator-filter" value={creatorFilter} onChange={(event) => {
+          const key = event.target.value;
+          setCreatorFilter(key);
+          setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+        }} disabled={!records.length} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-50">
+          <option value="">All staff</option>
+          {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
+          {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </select>
+      </div>
+
       {message && <p className="mt-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
           <FileSpreadsheet className="h-4 w-4 text-teal-700" />
-          {records.length} matching record{records.length === 1 ? '' : 's'}
+          {visibleRecords.length} matching record{visibleRecords.length === 1 ? '' : 's'}
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={exportReport}
-            disabled={loading || deleting || records.length === 0}
+            disabled={loading || deleting || visibleRecords.length === 0}
             className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-4 w-4" /> Export Excel
@@ -182,12 +211,12 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       </div>
 
       {!canDeleteCurrentSearch && records.length > 0 && (
-        <p className="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Date filter changed. Search again to refresh the report before deleting.</p>
+        <p className="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{creatorFilter ? 'Clear the staff filter to enable deleting the whole date-range report.' : 'Date filter changed. Search again to refresh the report before deleting.'}</p>
       )}
 
       {loading ? (
         <p className="py-8 text-center text-sm text-slate-500">Loading report...</p>
-      ) : records.length === 0 ? (
+      ) : visibleRecords.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No call records match this date range.</p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
@@ -207,7 +236,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {records.slice(0, 20).map((row) => {
+              {visibleRecords.slice(0, 20).map((row) => {
                 const customer = getCustomer(row);
                 return (
                   <tr key={row.id} className="align-top text-slate-700">
@@ -226,7 +255,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
               })}
             </tbody>
           </table>
-          {records.length > 20 && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Showing the first 20 rows here. Export Excel to get all {records.length} matching records.</p>}
+          {visibleRecords.length > 20 && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Showing the first 20 rows here. Export Excel to get all {visibleRecords.length} matching records.</p>}
         </div>
       )}
     </section>

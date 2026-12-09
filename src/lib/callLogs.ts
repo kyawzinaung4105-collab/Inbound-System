@@ -32,6 +32,31 @@ export interface CallLogRow {
   customers: CustomerSummary | CustomerSummary[] | null;
 }
 
+export interface CallOwnerOption {
+  key: string;
+  label: string;
+}
+
+export function getCallOwnerKey(record: Pick<CallLogRow, 'user_id' | 'creator_name'>): string {
+  return record.user_id ? `user:${record.user_id}` : `legacy:${record.creator_name?.trim() || 'Unknown user'}`;
+}
+
+export function getCallOwnerOptions(records: CallLogRow[]): CallOwnerOption[] {
+  const owners = new Map<string, string>();
+  for (const record of records) {
+    const key = getCallOwnerKey(record);
+    if (!owners.has(key)) owners.set(key, record.creator_name?.trim() || 'Unknown user');
+  }
+
+  const labelCounts = new Map<string, number>();
+  for (const label of owners.values()) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+
+  return [...owners].map(([key, label]) => ({
+    key,
+    label: (labelCounts.get(label) ?? 0) > 1 ? `${label} · ${key.slice(-6)}` : label,
+  })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
 const callLogSelection = 'id, customer_id, created_at, user_id, call_type, call_reason, customer_type, remark, creator_name, phone_snapshot, customer_name_snapshot, branch_name_snapshot, branch_type_snapshot, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, branch_type, village)';
 const pageSize = 1000;
 
