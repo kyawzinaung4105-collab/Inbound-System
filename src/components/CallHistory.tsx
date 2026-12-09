@@ -247,30 +247,32 @@ export default function CallHistory({
         </button>
       </div>
 
-      <DateRangeFilters
-        filter={filter}
-        onChange={setFilter}
-        onSearch={() => void loadHistory(filter)}
-        loading={loading}
-        searchLabel="Search History"
-        showAll
-      />
+      <div className="sticky top-0 z-20 -mx-5 bg-white/95 px-5 pb-3 pt-2 shadow-sm backdrop-blur sm:-mx-8 sm:px-8">
+        <DateRangeFilters
+          filter={filter}
+          onChange={setFilter}
+          onSearch={() => void loadHistory(filter)}
+          loading={loading}
+          searchLabel="Search History"
+          showAll
+        />
 
-      {(role === 'admin' || role === 'supervisor') && (
-        <div className="mt-4 max-w-sm">
-          <label htmlFor="history-creator-filter" className={labelCls}>Filter history by staff</label>
-          <select id="history-creator-filter" value={creatorFilter} onChange={(event) => {
-          const key = event.target.value;
-          setCreatorFilter(key);
-          setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
-          setPage(1);
-        }} disabled={!records.length} className={selectCls}>
-            <option value="">All staff</option>
-            {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
-            {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-          </select>
-        </div>
-      )}
+        {(role === 'admin' || role === 'supervisor') && (
+          <div className="mt-3 max-w-sm">
+            <label htmlFor="history-creator-filter" className={labelCls}>Filter history by staff</label>
+            <select id="history-creator-filter" value={creatorFilter} onChange={(event) => {
+              const key = event.target.value;
+              setCreatorFilter(key);
+              setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+              setPage(1);
+            }} disabled={!records.length} className={selectCls}>
+              <option value="">All staff</option>
+              {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
+              {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+            </select>
+          </div>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
         <span>{describeDateFilter(filter)}</span>
@@ -374,9 +376,9 @@ export default function CallHistory({
       ) : visibleRecords.length > 0 ? (
         <div className="mt-5">
           <RecordPagination page={page} pageSize={pageSize} total={visibleRecords.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
-          <div className="overflow-x-auto rounded-b-xl border border-slate-200">
+          <div className="max-h-[65vh] overflow-auto rounded-b-xl border border-slate-200">
             <table className="min-w-[980px] w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>

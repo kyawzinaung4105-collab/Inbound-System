@@ -168,26 +168,28 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <DateRangeFilters
-        filter={filter}
-        onChange={setFilter}
-        onSearch={() => void loadReport(filter)}
-        loading={loading}
-        searchLabel="Search Report"
-      />
+      <div className="sticky top-0 z-20 -mx-5 bg-white/95 px-5 pb-3 pt-2 shadow-sm backdrop-blur sm:-mx-8 sm:px-8">
+        <DateRangeFilters
+          filter={filter}
+          onChange={setFilter}
+          onSearch={() => void loadReport(filter)}
+          loading={loading}
+          searchLabel="Search Report"
+        />
 
-      <div className="mt-4 max-w-sm">
-        <label htmlFor="report-creator-filter" className="mb-1.5 block text-sm font-medium text-slate-700">Filter by staff</label>
-        <select id="report-creator-filter" value={creatorFilter} onChange={(event) => {
-          const key = event.target.value;
-          setCreatorFilter(key);
-          setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
-          setPage(1);
-        }} disabled={!records.length} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-50">
-          <option value="">All staff</option>
-          {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
-          {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-        </select>
+        <div className="mt-3 max-w-sm">
+          <label htmlFor="report-creator-filter" className="mb-1.5 block text-sm font-medium text-slate-700">Filter by staff</label>
+          <select id="report-creator-filter" value={creatorFilter} onChange={(event) => {
+            const key = event.target.value;
+            setCreatorFilter(key);
+            setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+            setPage(1);
+          }} disabled={!records.length} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-50">
+            <option value="">All staff</option>
+            {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
+            {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+          </select>
+        </div>
       </div>
 
       {message && <p className="mt-4 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-800">{message}</p>}
@@ -228,9 +230,9 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       ) : (
         <div className="mt-4">
           <RecordPagination page={page} pageSize={pageSize} total={visibleRecords.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
-          <div className="overflow-x-auto rounded-b-xl border border-slate-200">
+          <div className="max-h-[65vh] overflow-auto rounded-b-xl border border-slate-200">
             <table className="min-w-[900px] w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>
