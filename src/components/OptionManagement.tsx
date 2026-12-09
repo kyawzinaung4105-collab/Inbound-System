@@ -115,7 +115,7 @@ export default function OptionManagement({ onBack }: { onBack: () => void }) {
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8">
       <div className="mb-6 flex items-center gap-3">
         <button type="button" onClick={onBack} className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50" title="Back"><ArrowLeft className="h-4 w-4" /></button>
-        <div><h2 className="text-base font-semibold text-slate-900">Dropdown Management</h2><p className="text-sm text-slate-500">Admin and supervisors can add or remove Call Type and Call Reason values. Removing an option does not delete existing call reports.</p></div>
+        <div><h2 className="text-base font-semibold text-slate-900">Dropdown Management</h2></div>
       </div>
       {message && <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">{message}</div>}
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{error}</div>}

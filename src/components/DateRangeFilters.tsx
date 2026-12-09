@@ -93,7 +93,6 @@ export default function DateRangeFilters({
         </button>
       </div>
 
-      {filter.mode === 'today' && <p className="mt-3 text-xs text-slate-500">Showing only records created today in Myanmar time. If nobody has entered a call today, the result will be blank.</p>}
       {filter.mode === 'all' && <p className="mt-3 text-xs text-slate-500">Showing all available records. User accounts only see their own records.</p>}
       {filter.mode === 'lastMonth' && <p className="mt-3 text-xs text-slate-500">Shows the complete previous calendar month.</p>}
       {filter.mode === 'last7' && <p className="mt-3 text-xs text-slate-500">Includes today and the previous six calendar days in Myanmar time.</p>}

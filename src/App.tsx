@@ -725,7 +725,6 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         )}
         <section className="rounded-2xl bg-white p-7 shadow-sm ring-1 ring-slate-200 sm:p-9">
           <h2 className="text-base font-semibold text-slate-900">Customer Phone Number</h2>
-          <p className="mt-1 text-sm text-slate-500">Enter the caller's phone number to find all customer profiles registered to it.</p>
           <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void handleLookup(); }}>
             <input className={inputCls + ' flex-1'} value={phone} onChange={(event) => handlePhoneInputChange(event.target.value)} disabled={lookupLoading} placeholder="Enter Phone No (e.g. 95057907 or 979556238)" inputMode="tel" />
             <button type="submit" disabled={lookupLoading} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{lookupLoading ? 'Searching…' : 'Search'}</button>

@@ -165,7 +165,6 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
           </button>
           <div className="flex-1">
             <h2 className="text-base font-semibold text-slate-900">Call Report</h2>
-            <p className="text-sm text-slate-500">Search, export, or permanently delete call records for the selected date range. Customer Database is kept.</p>
           </div>
         </div>
 

@@ -239,9 +239,6 @@ export default function CallHistory({
           </button>
           <div className="flex-1">
             <h2 className="text-base font-semibold text-slate-900">Call History</h2>
-            <p className="text-sm text-slate-500">
-              {role === 'admin' || role === 'supervisor' ? 'View records from all users.' : 'View only your own call records.'} Dates use Myanmar time.
-            </p>
           </div>
           <button type="button" onClick={() => void loadHistory(filter)} disabled={loading} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
             Refresh
