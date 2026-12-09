@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Building2, Check, Download, FileUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import RecordPagination from '@/components/RecordPagination';
 import { supabase } from '@/lib/supabase';
 
 interface Branch {
@@ -13,6 +14,8 @@ const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2
 
 export default function BranchManagement({ onBack }: { onBack: () => void }) {
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [name, setName] = useState('');
   const [branchType, setBranchType] = useState('');
   const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
@@ -28,6 +31,7 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
     const { data, error: loadError } = await supabase.from('branches').select('id, name, branch_type').order('name');
     if (loadError) setError(`Could not load branches. ${loadError.message}`);
     else setBranches((data ?? []) as Branch[]);
+    setPage(1);
     setLoading(false);
   }
 
@@ -158,8 +162,9 @@ export default function BranchManagement({ onBack }: { onBack: () => void }) {
       {loading ? <p className="mt-5 text-sm text-slate-500">Loading branches...</p> : (
         <div>
           <div className="mt-5 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3"><span className="text-sm font-semibold text-teal-900">Total Branches</span><span className="rounded-full bg-teal-700 px-3 py-1 text-sm font-bold text-white">{branches.length}</span></div>
-          <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
-          {branches.map((branch) => (
+          {branches.length > 0 && <div className="mt-3"><RecordPagination page={page} pageSize={pageSize} total={branches.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>}
+          <div className={`divide-y divide-slate-100 border border-slate-200 ${branches.length ? 'rounded-b-xl' : 'rounded-xl'}`}>
+          {branches.slice((page - 1) * pageSize, page * pageSize).map((branch) => (
             <div key={branch.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-700">
               <span className="flex min-w-40 items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-teal-700" /><span className="block break-words">{branch.name}</span></span>
               {editingBranchId === branch.id ? (

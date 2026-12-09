@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import DateRangeFilters from '@/components/DateRangeFilters';
+import RecordPagination from '@/components/RecordPagination';
 import { supabase } from '@/lib/supabase';
 import { fetchCallLogsInRange, getCallOwnerKey, getCallOwnerOptions, type CallLogRow } from '@/lib/callLogs';
 import {
@@ -43,6 +44,8 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
   const [records, setRecords] = useState<CallLogRow[]>([]);
   const [creatorFilter, setCreatorFilter] = useState('');
   const [creatorFilterLabel, setCreatorFilterLabel] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [searchedFilterKey, setSearchedFilterKey] = useState(() => JSON.stringify(initialFilter));
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -55,6 +58,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
   const visibleRecords = creatorFilter
     ? records.filter(record => getCallOwnerKey(record) === creatorFilter)
     : records;
+  const pageRecords = visibleRecords.slice((page - 1) * pageSize, page * pageSize);
   const canDeleteCurrentSearch = searchedFilterKey === filterKey && !creatorFilter;
 
   const loadReport = useCallback(async (activeFilter: DateFilterState) => {
@@ -67,11 +71,13 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
 
     if (error || !data) {
       setRecords([]);
+      setPage(1);
       setMessage('Could not load the report. Apply the latest Supabase migrations and check database permissions.');
       return;
     }
 
     setRecords(data);
+    setPage(1);
     setSearchedFilterKey(JSON.stringify(activeFilter));
     setMessage(`${data.length} call record${data.length === 1 ? '' : 's'} found for ${describeDateFilter(activeFilter)}.`);
   }, []);
@@ -176,6 +182,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
           const key = event.target.value;
           setCreatorFilter(key);
           setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+          setPage(1);
         }} disabled={!records.length} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-50">
           <option value="">All staff</option>
           {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
@@ -219,8 +226,10 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       ) : visibleRecords.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No call records match this date range.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-          <table className="min-w-[900px] w-full text-left text-sm">
+        <div className="mt-4">
+          <RecordPagination page={page} pageSize={pageSize} total={visibleRecords.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+          <div className="overflow-x-auto rounded-b-xl border border-slate-200">
+            <table className="min-w-[900px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date / Time</th>
@@ -236,7 +245,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleRecords.slice(0, 20).map((row) => {
+              {pageRecords.map((row) => {
                 const customer = getCustomer(row);
                 return (
                   <tr key={row.id} className="align-top text-slate-700">
@@ -254,8 +263,8 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
                 );
               })}
             </tbody>
-          </table>
-          {visibleRecords.length > 20 && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Showing the first 20 rows here. Export Excel to get all {visibleRecords.length} matching records.</p>}
+            </table>
+          </div>
         </div>
       )}
     </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, X } from 'lucide-react';
 import DateRangeFilters from '@/components/DateRangeFilters';
+import RecordPagination from '@/components/RecordPagination';
 import { fetchCallLogsInRange, getCallOwnerKey, getCallOwnerOptions, type CallLogRow } from '@/lib/callLogs';
 import {
   describeDateFilter,
@@ -84,6 +85,8 @@ export default function CallHistory({
   const [records, setRecords] = useState<CallLogRow[]>([]);
   const [creatorFilter, setCreatorFilter] = useState('');
   const [creatorFilterLabel, setCreatorFilterLabel] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +114,7 @@ export default function CallHistory({
   const visibleRecords = creatorFilter
     ? records.filter(record => getCallOwnerKey(record) === creatorFilter)
     : records;
+  const pageRecords = visibleRecords.slice((page - 1) * pageSize, page * pageSize);
 
   const loadHistory = useCallback(async (activeFilter: DateFilterState) => {
     setLoading(true);
@@ -125,6 +129,7 @@ export default function CallHistory({
     } else {
       setRecords(data);
     }
+    setPage(1);
     setLoading(false);
   }, [role, userId]);
 
@@ -255,10 +260,11 @@ export default function CallHistory({
         <div className="mt-4 max-w-sm">
           <label htmlFor="history-creator-filter" className={labelCls}>Filter history by staff</label>
           <select id="history-creator-filter" value={creatorFilter} onChange={(event) => {
-            const key = event.target.value;
-            setCreatorFilter(key);
-            setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
-          }} disabled={!records.length} className={selectCls}>
+          const key = event.target.value;
+          setCreatorFilter(key);
+          setCreatorFilterLabel(creatorOptions.find(option => option.key === key)?.label ?? '');
+          setPage(1);
+        }} disabled={!records.length} className={selectCls}>
             <option value="">All staff</option>
             {creatorFilter && !creatorOptions.some(option => option.key === creatorFilter) && <option value={creatorFilter}>{creatorFilterLabel || 'Selected staff'}</option>}
             {creatorOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
@@ -366,8 +372,10 @@ export default function CallHistory({
       ) : visibleRecords.length === 0 && !error ? (
         <p className="py-8 text-center text-sm text-slate-500">No calls match this date range.</p>
       ) : visibleRecords.length > 0 ? (
-        <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
-          <table className="min-w-[980px] w-full text-left text-sm">
+        <div className="mt-5">
+          <RecordPagination page={page} pageSize={pageSize} total={visibleRecords.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+          <div className="overflow-x-auto rounded-b-xl border border-slate-200">
+            <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date / Time</th>
@@ -384,7 +392,7 @@ export default function CallHistory({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleRecords.map((record) => {
+              {pageRecords.map((record) => {
                 const customer = getCustomer(record);
                 return (
                   <tr key={record.id} className="align-top text-slate-700">
@@ -407,7 +415,8 @@ export default function CallHistory({
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       ) : null}
     </section>
