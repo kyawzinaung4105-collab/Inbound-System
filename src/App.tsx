@@ -682,7 +682,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         {(initialError || optionsError || branchesError) && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <p className="font-semibold">Some system functions are unavailable.</p>
