@@ -310,37 +310,10 @@ ORDER BY created_at;
 -- ============================================================
 -- 11. Customer identity uniqueness and durable export pagination
 -- ============================================================
--- Phone numbers and customer names may repeat. Only Client ID is unique,
--- compared case-insensitively after trimming. Blank values are excluded.
-
--- Detect conflicting Client IDs before creating the unique index. No customer
--- rows are removed or modified by this migration.
-DO $$
-DECLARE
-  client_duplicate_groups bigint;
-  client_extra_rows bigint;
-BEGIN
-  SELECT count(*), COALESCE(sum(duplicate_count - 1), 0)
-    INTO client_duplicate_groups, client_extra_rows
-  FROM (
-    SELECT count(*) AS duplicate_count
-    FROM public.customers
-    WHERE NULLIF(btrim(client_id), '') IS NOT NULL
-    GROUP BY lower(btrim(client_id))
-    HAVING count(*) > 1
-  ) AS duplicate_client_ids;
-
-  IF client_duplicate_groups > 0 THEN
-    RAISE EXCEPTION
-      'Cannot create Client ID uniqueness index: client_id has % duplicate normalized value group(s) across % extra row(s). No customer data was deleted; resolve duplicate Client IDs and rerun the migration.',
-      client_duplicate_groups, client_extra_rows;
-  END IF;
-END;
-$$;
-
+-- Phone numbers, customer names, and Client IDs may repeat.
 -- Remove legacy single-column uniqueness from phone, name, and client_id. The
 -- metadata lookup handles default-generated or custom constraint/index names.
--- Name uniqueness is intentionally not re-created; only Client ID is unique.
+-- No Client ID uniqueness is re-created.
 DO $$
 DECLARE
   target_column record;
@@ -392,10 +365,6 @@ BEGIN
   END LOOP;
 END;
 $$;
-
-CREATE UNIQUE INDEX IF NOT EXISTS customers_client_id_normalized_uidx
-  ON public.customers (lower(btrim(client_id)))
-  WHERE NULLIF(btrim(client_id), '') IS NOT NULL;
 
 -- Export batches need a deterministic composite cursor now that phone is not
 -- unique. Existing jobs had a phone cursor while phone uniqueness was enforced;
