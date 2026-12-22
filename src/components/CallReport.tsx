@@ -230,12 +230,13 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
         <div className="mt-4">
           <RecordPagination page={page} pageSize={pageSize} total={visibleRecords.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
           <div className="max-h-[65vh] overflow-auto rounded-b-xl border border-slate-200">
-            <table className="min-w-[900px] w-full text-left text-sm">
+            <table className="min-w-[1020px] w-full text-left text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date / Time</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Client ID</th>
                 <th className="px-4 py-3">Branch</th>
                 <th className="px-4 py-3">Branch Type</th>
                 <th className="px-4 py-3">Type</th>
@@ -253,6 +254,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
                     <td className="whitespace-nowrap px-4 py-3">{displayTimestamp(row.created_at)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{customer?.customer_name || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{customer?.client_id || '—'}</td>
                     <td className="px-4 py-3">{customer?.branch_name || '—'}</td>
                     <td className="px-4 py-3">{customer?.branch_type || '—'}</td>
                     <td className="px-4 py-3">{row.customer_type}</td>
