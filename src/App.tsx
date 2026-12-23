@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Building2, ChevronDown, ClipboardList, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption, type Customer } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
+import PhoneCallHistory from '@/components/PhoneCallHistory';
 import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
 import CallHistory from '@/components/CallHistory';
@@ -807,6 +808,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <button type="button" disabled={saving} onClick={() => void handleSave()} className="rounded-lg bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500/50 active:scale-[0.98] disabled:opacity-60">{saving ? 'Saving...' : 'Save Call'}</button>
             </div>
+            <PhoneCallHistory phone={phone} />
             </>}
           </section>
         )}

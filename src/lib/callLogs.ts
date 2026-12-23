@@ -60,6 +60,51 @@ export function getCallOwnerOptions(records: CallLogRow[]): CallOwnerOption[] {
 const callLogSelection = 'id, customer_id, created_at, user_id, call_type, call_reason, customer_type, remark, creator_name, phone_snapshot, customer_name_snapshot, branch_name_snapshot, branch_type_snapshot, customers(phone, customer_name, client_id, nrc_no, detail_address, branch_name, branch_type, village)';
 const pageSize = 1000;
 
+export async function fetchPhoneCallHistory(phone: string) {
+  const { data: snapshotRows, error: snapshotError } = await supabase
+    .from('call_logs')
+    .select(callLogSelection)
+    .eq('phone_snapshot', phone)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (snapshotError) return { data: null, error: snapshotError };
+
+  const { data: customers, error: customerError } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('phone', phone);
+
+  if (customerError) return { data: null, error: customerError };
+
+  const customerIds = (customers ?? []).map((customer) => customer.id);
+  let legacyRows: unknown[] = [];
+  if (customerIds.length > 0) {
+    const { data, error } = await supabase
+      .from('call_logs')
+      .select(callLogSelection)
+      .in('customer_id', customerIds)
+      .is('phone_snapshot', null)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error) return { data: null, error };
+    legacyRows = data ?? [];
+  }
+
+  const rows = new Map<string, CallLogRow>();
+  for (const row of [...(snapshotRows ?? []), ...legacyRows] as unknown as CallLogRow[]) {
+    rows.set(row.id, row);
+  }
+
+  return {
+    data: [...rows.values()]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 50),
+    error: null,
+  };
+}
+
 export async function getLatestCallTimestamp(userId?: string) {
   let query = supabase
     .from('call_logs')
