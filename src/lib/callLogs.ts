@@ -61,46 +61,23 @@ const callLogSelection = 'id, customer_id, created_at, user_id, call_type, call_
 const pageSize = 1000;
 
 export async function fetchPhoneCallHistory(phone: string) {
-  const { data: snapshotRows, error: snapshotError } = await supabase
-    .from('call_logs')
-    .select(callLogSelection)
-    .eq('phone_snapshot', phone)
-    .order('created_at', { ascending: false })
-    .limit(100);
+  const { data, error } = await supabase.rpc('get_phone_call_history', { p_phone: phone });
+  if (error) return { data: null, error };
 
-  if (snapshotError) return { data: null, error: snapshotError };
-
-  const { data: customers, error: customerError } = await supabase
-    .from('customers')
-    .select('id')
-    .eq('phone', phone);
-
-  if (customerError) return { data: null, error: customerError };
-
-  const customerIds = (customers ?? []).map((customer) => customer.id);
-  let legacyRows: unknown[] = [];
-  if (customerIds.length > 0) {
-    const { data, error } = await supabase
-      .from('call_logs')
-      .select(callLogSelection)
-      .in('customer_id', customerIds)
-      .is('phone_snapshot', null)
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (error) return { data: null, error };
-    legacyRows = data ?? [];
-  }
-
-  const rows = new Map<string, CallLogRow>();
-  for (const row of [...(snapshotRows ?? []), ...legacyRows] as unknown as CallLogRow[]) {
-    rows.set(row.id, row);
-  }
+  const rows = (data ?? []) as unknown as Array<Omit<CallLogRow, 'customers'> & {
+    client_id: string | null;
+    customer_name: string | null;
+  }>;
 
   return {
-    data: [...rows.values()]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 50),
+    data: rows.map((row) => ({
+      ...row,
+      customers: {
+        phone: row.phone_snapshot ?? phone,
+        customer_name: row.customer_name,
+        client_id: row.client_id,
+      },
+    })) as unknown as CallLogRow[],
     error: null,
   };
 }

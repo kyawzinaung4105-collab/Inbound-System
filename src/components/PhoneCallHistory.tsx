@@ -78,7 +78,7 @@ export default function PhoneCallHistory({ phone }: { phone: string }) {
                 ) : (
                   <p className="mt-2 text-sm italic text-slate-400">No remark was saved for this call.</p>
                 )}
-                {record.creator_name && <p className="mt-2 text-xs text-slate-500">Recorded by {record.creator_name}</p>}
+                <p className="mt-2 text-xs text-slate-500">Recorded by {record.creator_name || 'Unknown staff'}</p>
               </article>
             );
           })}
