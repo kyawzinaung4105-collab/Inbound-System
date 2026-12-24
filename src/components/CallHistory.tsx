@@ -90,6 +90,8 @@ export default function CallHistory({
   const [filter, setFilter] = useState<DateFilterState>(initialFilter);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [branches, setBranches] = useState<Array<{ name: string; branch_type: string | null }>>([]);
+  const [branchOpen, setBranchOpen] = useState(false);
   const [editing, setEditing] = useState<CallLogRow | null>(null);
   const [editValues, setEditValues] = useState<EditValues>({
     created_at: '',
@@ -137,10 +139,23 @@ export default function CallHistory({
     void loadHistory(initialFilter);
   }, [loadHistory]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void supabase.from('branches').select('name, branch_type').order('name').then(({ data }) => {
+      if (!cancelled) setBranches((data ?? []).map((branch) => ({
+        name: branch.name,
+        branch_type: branch.branch_type ?? null,
+      })));
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   function startEditing(record: CallLogRow) {
     setMessage(null);
     setEditing(record);
     const customer = getCustomer(record);
+    const branchName = customer?.branch_name ?? '';
+    const matchedBranch = branches.find((branch) => branch.name.toLowerCase() === branchName.trim().toLowerCase());
     setEditValues({
       created_at: toMyanmarDateTimeInput(record.created_at),
       phone: customer?.phone ?? '',
@@ -149,8 +164,8 @@ export default function CallHistory({
       nrc_no: customer?.nrc_no ?? '',
       detail_address: customer?.detail_address ?? '',
       village: customer?.village ?? '',
-      branch_name: customer?.branch_name ?? '',
-      branch_type: customer?.branch_type ?? '',
+      branch_name: branchName,
+      branch_type: matchedBranch?.branch_type ?? customer?.branch_type ?? '',
       call_type: record.call_type,
       call_reason: record.call_reason,
       customer_type: record.customer_type === 'Old' ? 'Old' : 'New',
@@ -318,11 +333,57 @@ export default function CallHistory({
             </div>
             <div>
               <label className={labelCls}>Branch Name</label>
-              <input className={inputCls} value={editValues.branch_name} onChange={(event) => setEditValues((current) => ({ ...current, branch_name: event.target.value }))} />
+              <input
+                className={inputCls}
+                value={editValues.branch_name}
+                onChange={(event) => {
+                  const branchName = event.target.value;
+                  const matchedBranch = branches.find((branch) => branch.name.toLowerCase() === branchName.trim().toLowerCase());
+                  setEditValues((current) => ({
+                    ...current,
+                    branch_name: branchName,
+                    branch_type: matchedBranch?.branch_type ?? '',
+                  }));
+                  setBranchOpen(true);
+                }}
+                onFocus={() => setBranchOpen(true)}
+                onBlur={() => window.setTimeout(() => setBranchOpen(false), 150)}
+                placeholder="Type to search Branch Name"
+                role="combobox"
+                aria-expanded={branchOpen}
+                aria-autocomplete="list"
+              />
+              {branchOpen && (
+                <div className="relative">
+                  <div className="absolute left-0 right-0 top-0 z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                    {branches.filter((branch) => !editValues.branch_name.trim() || branch.name.toLowerCase().startsWith(editValues.branch_name.trim().toLowerCase())).length > 0 ? (
+                      branches
+                        .filter((branch) => !editValues.branch_name.trim() || branch.name.toLowerCase().startsWith(editValues.branch_name.trim().toLowerCase()))
+                        .map((branch) => (
+                          <button
+                            type="button"
+                            key={branch.name}
+                            className="block w-full px-3.5 py-2 text-left text-sm text-slate-700 hover:bg-teal-50"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setEditValues((current) => ({ ...current, branch_name: branch.name, branch_type: branch.branch_type ?? '' }));
+                              setBranchOpen(false);
+                            }}
+                          >
+                            <span className="block">{branch.name}</span>
+                            {branch.branch_type && <span className="block text-xs text-slate-400">{branch.branch_type}</span>}
+                          </button>
+                        ))
+                    ) : (
+                      <p className="px-3.5 py-2 text-sm text-slate-500">No matching Branch Name</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <label className={labelCls}>Branch Type</label>
-              <input className={inputCls} value={editValues.branch_type} onChange={(event) => setEditValues((current) => ({ ...current, branch_type: event.target.value }))} />
+              <input className={`${inputCls} bg-slate-50`} value={editValues.branch_type} readOnly aria-readonly="true" placeholder="Auto-selected from Branch Name" />
             </div>
             <div>
               <label className={labelCls}>Call Type</label>
