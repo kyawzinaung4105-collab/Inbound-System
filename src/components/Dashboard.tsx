@@ -165,14 +165,13 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
   const newCalls = filteredRecords.filter((record) => record.customer_type === 'New').length;
   const returningCalls = filteredRecords.filter((record) => record.customer_type === 'Old').length;
   const dailyAverage = totalCalls / Math.max(periodDays, 1);
-  const selectedOwner = ownerOptions.find((option) => option.key === employeeFilter)?.label;
   const rangeLabel = `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
 
   const metrics = [
-    { label: 'Total Calls', value: totalCalls.toLocaleString(), note: selectedOwner ?? 'All employees', icon: PhoneCall, color: 'bg-teal-50 text-teal-700' },
-    { label: 'New Customers', value: newCalls.toLocaleString(), note: totalCalls ? `${Math.round((newCalls / totalCalls) * 100)}% of calls` : 'No calls in this period', icon: UserRoundPlus, color: 'bg-blue-50 text-blue-700' },
-    { label: 'Returning Customers', value: returningCalls.toLocaleString(), note: totalCalls ? `${Math.round((returningCalls / totalCalls) * 100)}% of calls` : 'No calls in this period', icon: Repeat2, color: 'bg-violet-50 text-violet-700' },
-    { label: 'Daily Average', value: dailyAverage.toFixed(1), note: `Across ${periodDays} days`, icon: Activity, color: 'bg-amber-50 text-amber-700' },
+    { label: 'Total Calls', value: totalCalls.toLocaleString(), icon: PhoneCall, color: 'bg-teal-50 text-teal-700' },
+    { label: 'New Customers', value: newCalls.toLocaleString(), icon: UserRoundPlus, color: 'bg-blue-50 text-blue-700' },
+    { label: 'Old Customer', value: returningCalls.toLocaleString(), icon: Repeat2, color: 'bg-violet-50 text-violet-700' },
+    { label: 'Daily Average', value: dailyAverage.toFixed(1), icon: Activity, color: 'bg-amber-50 text-amber-700' },
   ];
 
   return (
@@ -206,7 +205,6 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
           const Icon = metric.icon;
           return <article key={metric.label} className={`${cardClass} relative overflow-hidden`}>
             <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-medium text-slate-500">{metric.label}</p><p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{loading ? '—' : metric.value}</p></div><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${metric.color}`}><Icon className="h-5 w-5" /></span></div>
-            <p className="mt-3 truncate text-xs font-medium text-slate-500">{metric.note}</p>
             <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-teal-500 via-cyan-400 to-blue-500" />
           </article>;
         })}
@@ -215,16 +213,19 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
       <section className={cardClass}>
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 font-semibold text-slate-900"><TrendingUp className="h-5 w-5 text-teal-700" />Call Volume Trend</h3><p className="mt-1 text-sm text-slate-500">Daily calls during the selected period</p></div><div className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800">{totalCalls.toLocaleString()} calls</div></div>
         {loading ? <div className="flex h-56 items-center justify-center text-sm text-slate-500">Loading call trend…</div> : timeline.length === 0 ? <div className="flex h-56 items-center justify-center text-sm text-slate-500">No call data for this period.</div> : <>
-          <div className="flex h-56 items-end gap-[3px] border-b border-l border-slate-200 px-2 pb-0 pt-4 sm:gap-1">
-            {timeline.map((day, index) => {
-              const tickEvery = periodDays === 7 ? 1 : periodDays === 30 ? 5 : 15;
-              const showLabel = index % tickEvery === 0 || index === timeline.length - 1;
-              const height = day.count ? Math.max(5, (day.count / maxTrend) * 100) : 2;
-              return <div key={day.key} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
-                <div className={`w-full rounded-t-sm transition-colors ${day.count ? 'bg-teal-500 group-hover:bg-teal-700' : 'bg-slate-100'}`} style={{ height: `${height}%` }} />
-                {showLabel && <span className="absolute -bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap text-[9px] text-slate-600"><span className="mb-1 h-1.5 w-px bg-slate-400" />{formatDayMonth(day.key)}</span>}
-              </div>;
-            })}
+          <div className="-mx-1 overflow-x-auto pb-2">
+            <div className="flex min-w-max items-end gap-1 border-b border-l border-slate-200 px-2 pt-5">
+              {timeline.map((day) => {
+                const height = day.count ? Math.max(4, (day.count / maxTrend) * 76) : 2;
+                return <div key={day.key} className="flex w-10 shrink-0 flex-col items-center" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
+                  <div className="relative h-44 w-full">
+                    <span className="absolute left-1/2 z-10 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-slate-700" style={{ bottom: `calc(${height}% + 3px)` }}>{day.count}</span>
+                    <div className={`absolute bottom-0 left-1/2 w-3 -translate-x-1/2 rounded-t-sm ${day.count ? 'bg-teal-500' : 'bg-slate-200'}`} style={{ height: `${height}%` }} />
+                  </div>
+                  <span className="w-full border-t border-slate-200 pt-1 text-center text-[9px] text-slate-600">{formatDayMonth(day.key)}</span>
+                </div>;
+              })}
+            </div>
           </div>
           <div className="mt-8 flex items-center justify-between text-xs text-slate-500"><span>{formatDayMonth(range.startDate)}</span><span>Calls per day</span><span>{formatDayMonth(shiftDate(range.endDateExclusive, -1))}</span></div>
         </>}
