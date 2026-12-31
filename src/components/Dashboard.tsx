@@ -33,6 +33,16 @@ function shiftDate(dateKey: string, amount: number) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
+function formatDayMonth(dateKey: string) {
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC', day: '2-digit', month: 'short',
+  }).formatToParts(date);
+  const day = parts.find((part) => part.type === 'day')?.value ?? '';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '';
+  return `${day}-${month}`;
+}
+
 function countLabels(values: string[]) {
   const counts = new Map<string, number>();
   values.forEach((value) => {
@@ -156,7 +166,7 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
   const returningCalls = filteredRecords.filter((record) => record.customer_type === 'Old').length;
   const dailyAverage = totalCalls / Math.max(periodDays, 1);
   const selectedOwner = ownerOptions.find((option) => option.key === employeeFilter)?.label;
-  const rangeLabel = `${range.startDate} – ${shiftDate(range.endDateExclusive, -1)}`;
+  const rangeLabel = `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
 
   const metrics = [
     { label: 'Total Calls', value: totalCalls.toLocaleString(), note: selectedOwner ?? 'All employees', icon: PhoneCall, color: 'bg-teal-50 text-teal-700' },
@@ -210,13 +220,13 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
               const tickEvery = periodDays === 7 ? 1 : periodDays === 30 ? 5 : 15;
               const showLabel = index % tickEvery === 0 || index === timeline.length - 1;
               const height = day.count ? Math.max(5, (day.count / maxTrend) * 100) : 2;
-              return <div key={day.key} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${day.key}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
+              return <div key={day.key} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
                 <div className={`w-full rounded-t-sm transition-colors ${day.count ? 'bg-teal-500 group-hover:bg-teal-700' : 'bg-slate-100'}`} style={{ height: `${height}%` }} />
-                {showLabel && <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] text-slate-500">{day.key.slice(5)}</span>}
+                {showLabel && <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] text-slate-500">{formatDayMonth(day.key)}</span>}
               </div>;
             })}
           </div>
-          <div className="mt-8 flex items-center justify-between text-xs text-slate-500"><span>{range.startDate}</span><span>Calls per day</span><span>{shiftDate(range.endDateExclusive, -1)}</span></div>
+          <div className="mt-8 flex items-center justify-between text-xs text-slate-500"><span>{formatDayMonth(range.startDate)}</span><span>Calls per day</span><span>{formatDayMonth(shiftDate(range.endDateExclusive, -1))}</span></div>
         </>}
       </section>
 
