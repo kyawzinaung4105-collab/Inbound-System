@@ -222,7 +222,7 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
               const height = day.count ? Math.max(5, (day.count / maxTrend) * 100) : 2;
               return <div key={day.key} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
                 <div className={`w-full rounded-t-sm transition-colors ${day.count ? 'bg-teal-500 group-hover:bg-teal-700' : 'bg-slate-100'}`} style={{ height: `${height}%` }} />
-                {showLabel && <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] text-slate-500">{formatDayMonth(day.key)}</span>}
+                {showLabel && <span className="absolute -bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap text-[9px] text-slate-600"><span className="mb-1 h-1.5 w-px bg-slate-400" />{formatDayMonth(day.key)}</span>}
               </div>;
             })}
           </div>
