@@ -699,7 +699,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
           </div>
         )}
         {view === 'dashboard' ? (
-          <Dashboard role={role} userId={userId} />
+          <Dashboard role={role} />
         ) : view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
         ) : view === 'import' && canReport ? (

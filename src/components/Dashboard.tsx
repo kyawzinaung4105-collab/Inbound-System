@@ -5,25 +5,17 @@ import { getCallOwnerKey } from '@/lib/callLogs';
 import { todayInYangon } from '@/lib/dateRange';
 
 interface DashboardCall {
-  id: string;
-  created_at: string;
+  call_date: string;
   user_id: string | null;
   call_type: string;
   call_reason: string;
   customer_type: 'Old' | 'New';
   creator_name: string | null;
+  call_count: number;
 }
 
 const pageSize = 1000;
 const cardClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
-
-function getYangonDateKey(value: string) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date(value));
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
 
 function shiftDate(dateKey: string, amount: number) {
   const [year, month, day] = dateKey.split('-').map(Number);
@@ -65,11 +57,11 @@ function formatDayMonth(dateKey: string) {
   return `${day}-${month}`;
 }
 
-function countLabels(values: string[]) {
+function countLabels(values: Array<{ value: string | null; count: number }>) {
   const counts = new Map<string, number>();
-  values.forEach((value) => {
-    const label = value.trim() || 'Unspecified';
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+  values.forEach(({ value, count }) => {
+    const label = value?.trim() || 'Unspecified';
+    counts.set(label, (counts.get(label) ?? 0) + count);
   });
   return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
@@ -102,14 +94,19 @@ function BreakdownCard({ title, icon, rows, emptyLabel }: {
   );
 }
 
-export default function Dashboard({ role, userId }: { role: AppRole; userId: string }) {
+export default function Dashboard({ role }: { role: AppRole }) {
   const [currentMonth] = useState(() => todayInYangon().slice(0, 7));
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [records, setRecords] = useState<DashboardCall[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const monthOptions = useMemo(() => Array.from({ length: 12 }, (_, index) => shiftMonth(currentMonth, -index)), [currentMonth]);
+  const monthOptions = useMemo(() => {
+    const firstMonth = currentMonth < '2027-01' ? '2026-01' : '2027-01';
+    const months: string[] = [];
+    for (let month = currentMonth; month >= firstMonth; month = shiftMonth(month, -1)) months.push(month);
+    return months;
+  }, [currentMonth]);
   const range = useMemo(() => getMonthRange(selectedMonth), [selectedMonth]);
   const canViewAll = role === 'admin' || role === 'supervisor';
 
@@ -121,19 +118,24 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
       const rows: DashboardCall[] = [];
       let offset = 0;
       while (true) {
-        let query = supabase.from('call_logs')
-          .select('id, created_at, user_id, call_type, call_reason, customer_type, creator_name')
-          .gte('created_at', range.start)
-          .lt('created_at', range.end)
-          .order('created_at', { ascending: true })
+        const query = supabase.rpc('get_dashboard_call_summary', {
+          p_range_start: range.start,
+          p_range_end: range.end,
+        })
+          .order('call_date', { ascending: true })
+          .order('user_id', { ascending: true, nullsFirst: true })
+          .order('creator_name', { ascending: true, nullsFirst: true })
+          .order('call_type', { ascending: true })
+          .order('call_reason', { ascending: true })
+          .order('customer_type', { ascending: true })
           .range(offset, offset + pageSize - 1);
-        if (!canViewAll) query = query.eq('user_id', userId);
         const { data, error: queryError } = await query;
         if (queryError) {
           if (!cancelled) { setError(`Could not load dashboard data. ${queryError.message}`); setRecords([]); setLoading(false); }
           return;
         }
-        const page = (data ?? []) as DashboardCall[];
+        const page = ((data ?? []) as Array<Omit<DashboardCall, 'call_count'> & { call_count: number | string }>)
+          .map((row) => ({ ...row, call_count: Number(row.call_count) }));
         rows.push(...page);
         if (page.length < pageSize) break;
         offset += pageSize;
@@ -142,7 +144,7 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
     }
     void loadDashboard();
     return () => { cancelled = true; };
-  }, [range.start, range.end, canViewAll, userId]);
+  }, [range.start, range.end]);
 
   const ownerOptions = useMemo(() => {
     const owners = new Map<string, string>();
@@ -161,8 +163,8 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
   const timeline = useMemo(() => {
     const counts = new Map<string, number>();
     filteredRecords.forEach((record) => {
-      const key = getYangonDateKey(record.created_at);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const key = record.call_date;
+      counts.set(key, (counts.get(key) ?? 0) + record.call_count);
     });
     const days: Array<{ key: string; count: number }> = [];
     for (let key = range.startDate; key < range.endDateExclusive; key = shiftDate(key, 1)) {
@@ -170,22 +172,22 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
     }
     return days;
   }, [filteredRecords, range.startDate, range.endDateExclusive]);
-  const callTypes = useMemo(() => countLabels(filteredRecords.map((record) => record.call_type)).slice(0, 6), [filteredRecords]);
-  const callReasons = useMemo(() => countLabels(filteredRecords.map((record) => record.call_reason)).slice(0, 6), [filteredRecords]);
+  const callTypes = useMemo(() => countLabels(filteredRecords.map((record) => ({ value: record.call_type, count: record.call_count }))).slice(0, 6), [filteredRecords]);
+  const callReasons = useMemo(() => countLabels(filteredRecords.map((record) => ({ value: record.call_reason, count: record.call_count }))).slice(0, 6), [filteredRecords]);
   const employees = useMemo(() => {
     const ownerLabels = new Map(ownerOptions.map((owner) => [owner.key, owner.label]));
     const counts = new Map<string, { key: string; label: string; count: number }>();
     records.forEach((record) => {
       const key = getCallOwnerKey(record);
       const current = counts.get(key);
-      counts.set(key, { key, label: ownerLabels.get(key) ?? 'Unknown user', count: (current?.count ?? 0) + 1 });
+      counts.set(key, { key, label: ownerLabels.get(key) ?? 'Unknown user', count: (current?.count ?? 0) + record.call_count });
     });
     return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 6);
   }, [records, ownerOptions]);
   const maxTrend = Math.max(1, ...timeline.map((day) => day.count));
-  const totalCalls = filteredRecords.length;
-  const newCalls = filteredRecords.filter((record) => record.customer_type === 'New').length;
-  const returningCalls = filteredRecords.filter((record) => record.customer_type === 'Old').length;
+  const totalCalls = filteredRecords.reduce((total, record) => total + record.call_count, 0);
+  const newCalls = filteredRecords.reduce((total, record) => total + (record.customer_type === 'New' ? record.call_count : 0), 0);
+  const returningCalls = filteredRecords.reduce((total, record) => total + (record.customer_type === 'Old' ? record.call_count : 0), 0);
   const rangeLabel = `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
 
   const metrics = [

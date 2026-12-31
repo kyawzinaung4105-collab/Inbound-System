@@ -92,10 +92,15 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       setMessage('Please click Search Report again after changing the date filter before deleting data.');
       return;
     }
+    const { data: archiveReady, error: archiveError } = await supabase.rpc('call_log_archive_ready');
+    if (archiveError || archiveReady !== true) {
+      setMessage('Safe report deletion is not enabled yet. Apply the call archive database migration first. No records were deleted.');
+      return;
+    }
     const range = getDateRange(filter);
     const matchedCount = records.length;
     const confirmed = window.confirm(
-      `Delete ${matchedCount} call report record${matchedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nOnly call history/report records will be deleted. Customer Database records will not be deleted. This action cannot be undone.`
+      `Delete ${matchedCount} call report record${matchedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nCall dates from 2027 onward will be saved as compact Dashboard summaries before the details are deleted. Earlier call records will be permanently deleted. Customer Database records will not be deleted. This action cannot be undone.`
     );
     if (!confirmed) return;
 
