@@ -217,12 +217,12 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
             <div className="flex min-w-max items-end gap-1 border-b border-l border-slate-200 px-2 pt-5">
               {timeline.map((day) => {
                 const height = day.count ? Math.max(4, (day.count / maxTrend) * 76) : 2;
-                return <div key={day.key} className="flex w-10 shrink-0 flex-col items-center" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
+                return <div key={day.key} className="flex w-12 shrink-0 flex-col items-center" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
                   <div className="relative h-44 w-full">
                     <span className="absolute left-1/2 z-10 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-slate-700" style={{ bottom: `calc(${height}% + 3px)` }}>{day.count}</span>
-                    <div className={`absolute bottom-0 left-1/2 w-3 -translate-x-1/2 rounded-t-sm ${day.count ? 'bg-teal-500' : 'bg-slate-200'}`} style={{ height: `${height}%` }} />
+                    <div className={`absolute bottom-0 left-1/2 w-6 -translate-x-1/2 rounded-t-sm ${day.count ? 'bg-teal-500' : 'bg-slate-200'}`} style={{ height: `${height}%` }} />
                   </div>
-                  <span className="w-full border-t border-slate-200 pt-1 text-center text-[9px] text-slate-600">{formatDayMonth(day.key)}</span>
+                  <span className="flex h-12 w-full items-center justify-center border-t border-slate-200 text-slate-600"><span className="inline-block -rotate-90 whitespace-nowrap text-[9px]">{formatDayMonth(day.key)}</span></span>
                 </div>;
               })}
             </div>
