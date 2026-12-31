@@ -219,10 +219,10 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
                 const height = day.count ? Math.max(4, (day.count / maxTrend) * 76) : 2;
                 return <div key={day.key} className="flex w-12 shrink-0 flex-col items-center" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
                   <div className="relative h-44 w-full">
-                    <span className="absolute left-1/2 z-10 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-slate-700" style={{ bottom: `calc(${height}% + 3px)` }}>{day.count}</span>
+                    <span className="absolute left-1/2 z-10 -translate-x-1/2 text-[10px] font-bold tabular-nums text-slate-800" style={{ bottom: `calc(${height}% + 3px)` }}>{day.count}</span>
                     <div className={`absolute bottom-0 left-1/2 w-6 -translate-x-1/2 rounded-t-sm ${day.count ? 'bg-teal-500' : 'bg-slate-200'}`} style={{ height: `${height}%` }} />
                   </div>
-                  <span className="flex h-12 w-full items-center justify-center border-t border-slate-200 text-slate-600"><span className="inline-block -rotate-90 whitespace-nowrap text-[9px]">{formatDayMonth(day.key)}</span></span>
+                  <span className="flex h-12 w-full items-center justify-center border-t border-slate-200"><span className="inline-block -rotate-90 whitespace-nowrap text-[10px] font-bold text-slate-800">{formatDayMonth(day.key)}</span></span>
                 </div>;
               })}
             </div>
