@@ -171,7 +171,6 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
         <div>
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-teal-700"><BarChart3 className="h-4 w-4" /> Call centre overview</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Dashboard</h2>
-          <p className="mt-1 text-sm text-slate-500">Call activity and trends · Myanmar time</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Period
@@ -222,10 +221,10 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
       </section>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <BreakdownCard title="Calls by Type" icon={<PhoneCall className="h-4 w-4" />} rows={callTypes} emptyLabel={loading ? 'Loading…' : 'No calls in this period.'} />
-        <BreakdownCard title="Calls by Reason" icon={<Activity className="h-4 w-4" />} rows={callReasons} emptyLabel={loading ? 'Loading…' : 'No calls in this period.'} />
+        <BreakdownCard title="Type" icon={<PhoneCall className="h-4 w-4" />} rows={callTypes} emptyLabel={loading ? 'Loading…' : 'No calls in this period.'} />
+        <BreakdownCard title="Call Reason" icon={<Activity className="h-4 w-4" />} rows={callReasons} emptyLabel={loading ? 'Loading…' : 'No calls in this period.'} />
         <section className={cardClass}>
-          <div className="mb-5 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><Users className="h-4 w-4" /></span><h3 className="font-semibold text-slate-900">Calls by Employee</h3></div>
+          <div className="mb-5 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><Users className="h-4 w-4" /></span><h3 className="font-semibold text-slate-900">Employee</h3></div>
           {loading ? <p className="py-5 text-sm text-slate-500">Loading…</p> : employees.length === 0 ? <p className="py-5 text-sm text-slate-500">No calls in this period.</p> : <div className="space-y-3">{employees.map((employee, index) => <button type="button" key={employee.key} onClick={() => canViewAll && setEmployeeFilter(employee.key)} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition ${canViewAll ? 'hover:bg-slate-50' : 'cursor-default'}`}>
             <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${index === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>{index + 1}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700" title={employee.label}>{employee.label}</span>
