@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Activity, BarChart3, CalendarDays, PhoneCall, Repeat2, TrendingUp, UserRoundPlus, Users } from 'lucide-react';
 import { supabase, type AppRole } from '@/lib/supabase';
 import { getCallOwnerKey } from '@/lib/callLogs';
-import { getDateRange, todayInYangon } from '@/lib/dateRange';
+import { todayInYangon } from '@/lib/dateRange';
 
 interface DashboardCall {
   id: string;
@@ -13,8 +13,6 @@ interface DashboardCall {
   customer_type: 'Old' | 'New';
   creator_name: string | null;
 }
-
-type PeriodDays = 7 | 30 | 90;
 
 const pageSize = 1000;
 const cardClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
@@ -31,6 +29,30 @@ function shiftDate(dateKey: string, amount: number) {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + amount));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+function shiftMonth(monthKey: string, amount: number) {
+  const [year, month] = monthKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + amount, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthRange(monthKey: string) {
+  const startDate = `${monthKey}-01`;
+  const endDateExclusive = `${shiftMonth(monthKey, 1)}-01`;
+  return {
+    start: new Date(`${startDate}T00:00:00+06:30`).toISOString(),
+    end: new Date(`${endDateExclusive}T00:00:00+06:30`).toISOString(),
+    startDate,
+    endDateExclusive,
+  };
+}
+
+function formatMonthLabel(monthKey: string) {
+  const [year, month] = monthKey.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
 function formatDayMonth(dateKey: string) {
@@ -81,14 +103,14 @@ function BreakdownCard({ title, icon, rows, emptyLabel }: {
 }
 
 export default function Dashboard({ role, userId }: { role: AppRole; userId: string }) {
-  const [periodDays, setPeriodDays] = useState<PeriodDays>(30);
+  const [currentMonth] = useState(() => todayInYangon().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [records, setRecords] = useState<DashboardCall[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const range = useMemo(() => getDateRange({
-    mode: 'lastDays', date: todayInYangon(), dayCount: periodDays, monthCount: 1,
-  }), [periodDays]);
+  const monthOptions = useMemo(() => Array.from({ length: 12 }, (_, index) => shiftMonth(currentMonth, -index)), [currentMonth]);
+  const range = useMemo(() => getMonthRange(selectedMonth), [selectedMonth]);
   const canViewAll = role === 'admin' || role === 'supervisor';
 
   useEffect(() => {
@@ -164,14 +186,12 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
   const totalCalls = filteredRecords.length;
   const newCalls = filteredRecords.filter((record) => record.customer_type === 'New').length;
   const returningCalls = filteredRecords.filter((record) => record.customer_type === 'Old').length;
-  const dailyAverage = totalCalls / Math.max(periodDays, 1);
   const rangeLabel = `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
 
   const metrics = [
     { label: 'Total Calls', value: totalCalls.toLocaleString(), icon: PhoneCall, color: 'bg-teal-50 text-teal-700' },
     { label: 'New Customers', value: newCalls.toLocaleString(), icon: UserRoundPlus, color: 'bg-blue-50 text-blue-700' },
     { label: 'Old Customer', value: returningCalls.toLocaleString(), icon: Repeat2, color: 'bg-violet-50 text-violet-700' },
-    { label: 'Daily Average', value: dailyAverage.toFixed(1), icon: Activity, color: 'bg-amber-50 text-amber-700' },
   ];
 
   return (
@@ -183,8 +203,8 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Period
-            <select value={periodDays} onChange={(event) => setPeriodDays(Number(event.target.value) as PeriodDays)} className="mt-1.5 block w-full min-w-36 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
-              <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
+            <select value={selectedMonth} onChange={(event) => { setSelectedMonth(event.target.value); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-36 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+              {monthOptions.map((month) => <option key={month} value={month}>{formatMonthLabel(month)}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Employee
@@ -200,7 +220,7 @@ export default function Dashboard({ role, userId }: { role: AppRole; userId: str
 
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</div>}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return <article key={metric.label} className={`${cardClass} relative overflow-hidden`}>
