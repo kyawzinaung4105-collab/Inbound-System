@@ -40,9 +40,25 @@ function getMonthRange(monthKey: string) {
   };
 }
 
+function getYearRange(year: string) {
+  const startDate = `${year}-01-01`;
+  const endDateExclusive = `${Number(year) + 1}-01-01`;
+  return {
+    start: new Date(`${startDate}T00:00:00+06:30`).toISOString(),
+    end: new Date(`${endDateExclusive}T00:00:00+06:30`).toISOString(),
+    startDate,
+    endDateExclusive,
+  };
+}
+
 function formatMonthName(month: number) {
   return new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(2000, month - 1, 1)));
+}
+
+function formatShortMonth(monthKey: string) {
+  return new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${monthKey}-01T00:00:00Z`));
 }
 
 function formatDayMonth(dateKey: string) {
@@ -99,7 +115,7 @@ export default function Dashboard({ role }: { role: AppRole }) {
   const firstAvailableMonth = currentMonth < '2027-01' ? '2026-01' : '2027-01';
   const firstAvailableYear = Number(firstAvailableMonth.slice(0, 4));
   const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [selectedMonthNumber, setSelectedMonthNumber] = useState(currentMonthNumber);
+  const [selectedMonth, setSelectedMonth] = useState<number | 'all'>(currentMonthNumber);
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [records, setRecords] = useState<DashboardCall[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,8 +132,12 @@ export default function Dashboard({ role }: { role: AppRole }) {
     for (let month = lastMonth; month >= firstMonth; month -= 1) months.push(month);
     return months;
   }, [currentYear, currentMonthNumber, firstAvailableMonth, firstAvailableYear, selectedYear]);
-  const selectedPeriod = `${selectedYear}-${String(selectedMonthNumber).padStart(2, '0')}`;
-  const range = useMemo(() => getMonthRange(selectedPeriod), [selectedPeriod]);
+  const isYearView = selectedMonth === 'all';
+  const selectedPeriod = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+  const range = useMemo(
+    () => isYearView ? getYearRange(selectedYear) : getMonthRange(selectedPeriod),
+    [isYearView, selectedPeriod, selectedYear],
+  );
   const canViewAll = role === 'admin' || role === 'supervisor';
 
   useEffect(() => {
@@ -173,15 +193,21 @@ export default function Dashboard({ role }: { role: AppRole }) {
   const timeline = useMemo(() => {
     const counts = new Map<string, number>();
     filteredRecords.forEach((record) => {
-      const key = record.call_date;
+      const key = isYearView ? record.call_date.slice(0, 7) : record.call_date;
       counts.set(key, (counts.get(key) ?? 0) + record.call_count);
     });
-    const days: Array<{ key: string; count: number }> = [];
-    for (let key = range.startDate; key < range.endDateExclusive; key = shiftDate(key, 1)) {
-      days.push({ key, count: counts.get(key) ?? 0 });
+    const periods: Array<{ key: string; count: number }> = [];
+    if (isYearView) {
+      for (let key = range.startDate.slice(0, 7); key < range.endDateExclusive.slice(0, 7); key = shiftMonth(key, 1)) {
+        periods.push({ key, count: counts.get(key) ?? 0 });
+      }
+    } else {
+      for (let key = range.startDate; key < range.endDateExclusive; key = shiftDate(key, 1)) {
+        periods.push({ key, count: counts.get(key) ?? 0 });
+      }
     }
-    return days;
-  }, [filteredRecords, range.startDate, range.endDateExclusive]);
+    return periods;
+  }, [filteredRecords, isYearView, range.startDate, range.endDateExclusive]);
   const callTypes = useMemo(() => countLabels(filteredRecords.map((record) => ({ value: record.call_type, count: record.call_count }))).slice(0, 6), [filteredRecords]);
   const callReasons = useMemo(() => countLabels(filteredRecords.map((record) => ({ value: record.call_reason, count: record.call_count }))).slice(0, 6), [filteredRecords]);
   const employees = useMemo(() => {
@@ -198,7 +224,7 @@ export default function Dashboard({ role }: { role: AppRole }) {
   const totalCalls = filteredRecords.reduce((total, record) => total + record.call_count, 0);
   const newCalls = filteredRecords.reduce((total, record) => total + (record.customer_type === 'New' ? record.call_count : 0), 0);
   const returningCalls = filteredRecords.reduce((total, record) => total + (record.customer_type === 'Old' ? record.call_count : 0), 0);
-  const rangeLabel = `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
+  const rangeLabel = isYearView ? `Year ${selectedYear}` : `${formatDayMonth(range.startDate)} – ${formatDayMonth(shiftDate(range.endDateExclusive, -1))}`;
 
   const metrics = [
     { label: 'Total Calls', value: totalCalls.toLocaleString(), icon: PhoneCall, color: 'bg-teal-50 text-teal-700' },
@@ -218,14 +244,15 @@ export default function Dashboard({ role }: { role: AppRole }) {
             <select value={selectedYear} onChange={(event) => {
               const year = event.target.value;
               setSelectedYear(year);
-              if (year === currentYear) setSelectedMonthNumber(currentMonthNumber);
+              if (year === currentYear && selectedMonth !== 'all') setSelectedMonth(currentMonthNumber);
               setEmployeeFilter('');
             }} className="mt-1.5 block w-full min-w-28 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
               {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Month
-            <select value={selectedMonthNumber} onChange={(event) => { setSelectedMonthNumber(Number(event.target.value)); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-32 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+            <select value={selectedMonth} onChange={(event) => { const value = event.target.value; setSelectedMonth(value === 'all' ? 'all' : Number(value)); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-32 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+              <option value="all">All year</option>
               {monthOptions.map((month) => <option key={month} value={month}>{formatMonthName(month)}</option>)}
             </select>
           </label>
@@ -253,23 +280,24 @@ export default function Dashboard({ role }: { role: AppRole }) {
       </div>
 
       <section className={cardClass}>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 font-semibold text-slate-900"><TrendingUp className="h-5 w-5 text-teal-700" />Call Volume Trend</h3><p className="mt-1 text-sm text-slate-500">Daily calls during the selected period</p></div><div className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800">{totalCalls.toLocaleString()} calls</div></div>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 font-semibold text-slate-900"><TrendingUp className="h-5 w-5 text-teal-700" />Call Volume Trend</h3><p className="mt-1 text-sm text-slate-500">{isYearView ? 'Monthly calls during the selected year' : 'Daily calls during the selected period'}</p></div><div className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800">{totalCalls.toLocaleString()} calls</div></div>
         {loading ? <div className="flex h-56 items-center justify-center text-sm text-slate-500">Loading call trend…</div> : timeline.length === 0 ? <div className="flex h-56 items-center justify-center text-sm text-slate-500">No call data for this period.</div> : <>
           <div className="-mx-1 overflow-x-auto pb-2">
             <div className="flex min-w-max items-end gap-1 border-b border-l border-slate-200 px-2 pt-5">
               {timeline.map((day) => {
                 const height = day.count ? Math.max(4, (day.count / maxTrend) * 76) : 2;
-                return <div key={day.key} className="flex w-12 shrink-0 flex-col items-center" title={`${formatDayMonth(day.key)}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
+                const label = isYearView ? formatShortMonth(day.key) : formatDayMonth(day.key);
+                return <div key={day.key} className="flex w-12 shrink-0 flex-col items-center" title={`${label}: ${day.count} call${day.count === 1 ? '' : 's'}`}>
                   <div className="relative h-44 w-full">
                     <span className="absolute left-1/2 z-10 -translate-x-1/2 text-[10px] font-bold tabular-nums text-slate-800" style={{ bottom: `calc(${height}% + 3px)` }}>{day.count}</span>
                     <div className={`absolute bottom-0 left-1/2 w-6 -translate-x-1/2 rounded-t-sm ${day.count ? 'bg-teal-500' : 'bg-slate-200'}`} style={{ height: `${height}%` }} />
                   </div>
-                  <span className="flex h-12 w-full items-center justify-center border-t border-slate-200"><span className="inline-block -rotate-90 whitespace-nowrap text-[10px] font-bold text-slate-800">{formatDayMonth(day.key)}</span></span>
+                  <span className="flex h-12 w-full items-center justify-center border-t border-slate-200"><span className={`inline-block whitespace-nowrap text-[10px] font-bold text-slate-800 ${isYearView ? '' : '-rotate-90'}`}>{label}</span></span>
                 </div>;
               })}
             </div>
           </div>
-          <div className="mt-8 flex items-center justify-between text-xs text-slate-500"><span>{formatDayMonth(range.startDate)}</span><span>Calls per day</span><span>{formatDayMonth(shiftDate(range.endDateExclusive, -1))}</span></div>
+          <div className="mt-8 flex items-center justify-between text-xs text-slate-500"><span>{isYearView ? formatMonthName(1) : formatDayMonth(range.startDate)}</span><span>{isYearView ? 'Calls per month' : 'Calls per day'}</span><span>{isYearView ? formatMonthName(12) : formatDayMonth(shiftDate(range.endDateExclusive, -1))}</span></div>
         </>}
       </section>
 
