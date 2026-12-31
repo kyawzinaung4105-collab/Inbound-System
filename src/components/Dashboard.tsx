@@ -252,7 +252,7 @@ export default function Dashboard({ role }: { role: AppRole }) {
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Month
             <select value={selectedMonth} onChange={(event) => { const value = event.target.value; setSelectedMonth(value === 'all' ? 'all' : Number(value)); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-32 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
-              <option value="all">All year</option>
+              <option value="all">All</option>
               {monthOptions.map((month) => <option key={month} value={month}>{formatMonthName(month)}</option>)}
             </select>
           </label>
