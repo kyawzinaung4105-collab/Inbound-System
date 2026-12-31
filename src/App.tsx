@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Building2, ChevronDown, ClipboardList, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Building2, ChevronDown, ClipboardList, Download, FileSpreadsheet, ListFilter, LogOut, Menu, MessageSquare, PhoneCall, Settings, UserCircle2, Users, X } from 'lucide-react';
 import { supabase, type AppRole, type CallOption, type Customer } from '@/lib/supabase';
 import CustomerForm from '@/components/CustomerForm';
 import PhoneCallHistory from '@/components/PhoneCallHistory';
@@ -7,6 +7,7 @@ import LoginPage from '@/components/LoginPage';
 import UserManagement from '@/components/UserManagement';
 import CallHistory from '@/components/CallHistory';
 import CallReport from '@/components/CallReport';
+import Dashboard from '@/components/Dashboard';
 import OptionManagement from '@/components/OptionManagement';
 import BranchManagement from '@/components/BranchManagement';
 import CustomerImport, { type ImportProgress } from '@/components/CustomerImport';
@@ -29,7 +30,7 @@ const emptyCustomer = {
 };
 
 type LookupState = 'idle' | 'found' | 'notfound';
-type CallView = 'calls' | 'users' | 'history' | 'report' | 'options' | 'branches' | 'import' | 'import-history' | 'export';
+type CallView = 'dashboard' | 'calls' | 'users' | 'history' | 'report' | 'options' | 'branches' | 'import' | 'import-history' | 'export';
 
 interface CallDraft {
   phone: string;
@@ -93,7 +94,7 @@ function readCallDraft(userId: string): CallDraft {
       callReason: asText(parsed.callReason),
       customerType: parsed.customerType === 'Old' ? 'Old' : 'New',
       remark: asText(parsed.remark),
-      view: parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'branches' || parsed.view === 'import' || parsed.view === 'import-history' || parsed.view === 'export' ? parsed.view : 'calls',
+      view: parsed.view === 'dashboard' || parsed.view === 'users' || parsed.view === 'history' || parsed.view === 'report' || parsed.view === 'options' || parsed.view === 'branches' || parsed.view === 'import' || parsed.view === 'import-history' || parsed.view === 'export' ? parsed.view : 'calls',
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch {
@@ -652,6 +653,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <div className="hidden items-center gap-1 rounded-xl bg-teal-900/30 p-1 lg:flex lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start lg:rounded-xl lg:bg-transparent lg:p-0">
+              <button type="button" onClick={() => navigate('dashboard')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm"><BarChart3 className="h-4 w-4" />Dashboard</button>
               <button type="button" onClick={() => navigate('calls')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm">Home</button>
               <button type="button" onClick={() => navigate('history')} className="rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm">History</button>
               {canReport && <button type="button" onClick={() => navigate('report')} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 lg:w-full lg:px-4 lg:py-3 lg:text-left lg:text-sm"><FileSpreadsheet className="h-4 w-4" />Report</button>}
@@ -674,6 +676,7 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             {mobileMenuOpen && (
               <div className="absolute right-0 top-12 z-20 w-64 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-slate-200 lg:hidden">
                 <div className="mb-1 flex items-center gap-2 rounded-xl bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900"><UserCircle2 className="h-4 w-4" /><span className="truncate">{userName}</span></div>
+                <button type="button" onClick={() => navigate('dashboard')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><BarChart3 className="h-4 w-4 text-teal-700" />Dashboard</button>
                 <button type="button" onClick={() => navigate('calls')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Home</button>
                 <button type="button" onClick={() => navigate('history')} className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">History</button>
                 {canReport && <button type="button" onClick={() => navigate('report')} className="flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileSpreadsheet className="h-4 w-4 text-teal-700" />Report</button>}
@@ -695,7 +698,9 @@ function CallLoggingApp({ role, userId, userEmail, userName, initialError, onSig
             <button type="button" onClick={() => void loadOptions()} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800">Retry</button>
           </div>
         )}
-        {view === 'users' && role === 'admin' ? (
+        {view === 'dashboard' ? (
+          <Dashboard role={role} userId={userId} />
+        ) : view === 'users' && role === 'admin' ? (
           <UserManagement onBack={() => setView('calls')} />
         ) : view === 'import' && canReport ? (
           <CustomerImport onBack={() => setView('calls')} onOpenHistory={() => setView('import-history')} onImportProgress={setImportProgress} isImporting={importProgress?.status === 'running'} userEmail={userEmail} userId={userId} />
