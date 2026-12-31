@@ -92,15 +92,15 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
       setMessage('Please click Search Report again after changing the date filter before deleting data.');
       return;
     }
-    const { data: archiveReady, error: archiveError } = await supabase.rpc('call_log_archive_ready');
+    const { data: archiveReady, error: archiveError } = await supabase.rpc('phone_call_history_archive_ready');
     if (archiveError || archiveReady !== true) {
-      setMessage('Safe report deletion is not enabled yet. Apply the call archive database migration first. No records were deleted.');
+      setMessage('Safe report deletion is not enabled yet. Apply the phone-history archive database migration first. No records were deleted.');
       return;
     }
     const range = getDateRange(filter);
     const matchedCount = records.length;
     const confirmed = window.confirm(
-      `Delete ${matchedCount} call report record${matchedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nCall dates from 2027 onward will be saved as compact Dashboard summaries before the details are deleted. Earlier call records will be permanently deleted. Customer Database records will not be deleted. This action cannot be undone.`
+      `Delete ${matchedCount} call report record${matchedCount === 1 ? '' : 's'} for ${describeDateFilter(filter)}?\n\nCall dates from 2027 onward will be saved as compact Dashboard summaries, and Call History for This Phone Number will continue to show the latest 50 calls for each number. Earlier call records will be permanently deleted and will not remain in phone history. Customer Database records will not be deleted. This action cannot be undone.`
     );
     if (!confirmed) return;
 
@@ -122,7 +122,7 @@ export default function CallReport({ onBack }: { onBack: () => void }) {
     }
     await loadReport(filter);
     setDeleting(false);
-    setMessage(`${deletedCount} call report record${deletedCount === 1 ? '' : 's'} deleted. Customer Database records were kept.`);
+    setMessage(`${deletedCount} call report record${deletedCount === 1 ? '' : 's'} deleted. Dashboard summaries and the latest 50 calls per number from 2027 onward were preserved; Customer Database records were kept.`);
   }
 
   function exportReport() {

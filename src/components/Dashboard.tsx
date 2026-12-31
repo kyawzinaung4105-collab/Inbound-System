@@ -40,11 +40,9 @@ function getMonthRange(monthKey: string) {
   };
 }
 
-function formatMonthLabel(monthKey: string) {
-  const [year, month] = monthKey.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
+function formatMonthName(month: number) {
+  return new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(2000, month - 1, 1)));
 }
 
 function formatDayMonth(dateKey: string) {
@@ -96,18 +94,30 @@ function BreakdownCard({ title, icon, rows, emptyLabel }: {
 
 export default function Dashboard({ role }: { role: AppRole }) {
   const [currentMonth] = useState(() => todayInYangon().slice(0, 7));
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const currentYear = currentMonth.slice(0, 4);
+  const currentMonthNumber = Number(currentMonth.slice(5, 7));
+  const firstAvailableMonth = currentMonth < '2027-01' ? '2026-01' : '2027-01';
+  const firstAvailableYear = Number(firstAvailableMonth.slice(0, 4));
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedMonthNumber, setSelectedMonthNumber] = useState(currentMonthNumber);
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [records, setRecords] = useState<DashboardCall[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const yearOptions = useMemo(() => {
+    const years: string[] = [];
+    for (let year = Number(currentYear); year >= firstAvailableYear; year -= 1) years.push(String(year));
+    return years;
+  }, [currentYear, firstAvailableYear]);
   const monthOptions = useMemo(() => {
-    const firstMonth = currentMonth < '2027-01' ? '2026-01' : '2027-01';
-    const months: string[] = [];
-    for (let month = currentMonth; month >= firstMonth; month = shiftMonth(month, -1)) months.push(month);
+    const firstMonth = selectedYear === String(firstAvailableYear) ? Number(firstAvailableMonth.slice(5, 7)) : 1;
+    const lastMonth = selectedYear === currentYear ? currentMonthNumber : 12;
+    const months: number[] = [];
+    for (let month = lastMonth; month >= firstMonth; month -= 1) months.push(month);
     return months;
-  }, [currentMonth]);
-  const range = useMemo(() => getMonthRange(selectedMonth), [selectedMonth]);
+  }, [currentYear, currentMonthNumber, firstAvailableMonth, firstAvailableYear, selectedYear]);
+  const selectedPeriod = `${selectedYear}-${String(selectedMonthNumber).padStart(2, '0')}`;
+  const range = useMemo(() => getMonthRange(selectedPeriod), [selectedPeriod]);
   const canViewAll = role === 'admin' || role === 'supervisor';
 
   useEffect(() => {
@@ -203,10 +213,20 @@ export default function Dashboard({ role }: { role: AppRole }) {
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-teal-700"><BarChart3 className="h-4 w-4" /> Call centre overview</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Dashboard</h2>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Period
-            <select value={selectedMonth} onChange={(event) => { setSelectedMonth(event.target.value); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-36 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
-              {monthOptions.map((month) => <option key={month} value={month}>{formatMonthLabel(month)}</option>)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Year
+            <select value={selectedYear} onChange={(event) => {
+              const year = event.target.value;
+              setSelectedYear(year);
+              if (year === currentYear) setSelectedMonthNumber(currentMonthNumber);
+              setEmployeeFilter('');
+            }} className="mt-1.5 block w-full min-w-28 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+              {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Month
+            <select value={selectedMonthNumber} onChange={(event) => { setSelectedMonthNumber(Number(event.target.value)); setEmployeeFilter(''); }} className="mt-1.5 block w-full min-w-32 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+              {monthOptions.map((month) => <option key={month} value={month}>{formatMonthName(month)}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Employee
